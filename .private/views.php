@@ -17,7 +17,7 @@ function document(string $title,string $content,string $description='',string $c
 <link rel="canonical" href="<?=e($canonical ?: origin().'/blog/')?>">
 <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2"><link rel="icon" type="image/png" sizes="32x32" href="/assets/ejn-icon-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="/assets/ejn-icon-192.png?v=2"><link rel="apple-touch-icon" sizes="180x180" href="/assets/ejn-icon-180.png?v=2">
 <link rel="preload" href="/assets/Poppins-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/Poppins-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/tokens.css?v=1"><link rel="stylesheet" href="/blog.css?v=1"><script src="/readers.js?v=2" defer></script><script src="/privacy.js?v=1" defer></script>
+<link rel="stylesheet" href="/tokens.css?v=2"><link rel="stylesheet" href="/blog.css?v=2"><script src="/readers.js?v=2" defer></script><script src="/privacy.js?v=1" defer></script>
 <?php if($meta): ?><meta property="og:type" content="<?=isset($meta['published'])?'article':'website'?>"><meta property="og:locale"  content="pt_BR"><meta property="og:site_name" content="Escola Jovens de Negócios"><meta property="og:title" content="<?=e($title)?>"><meta property="og:description" content="<?=e($description)?>"><meta property="og:url" content="<?=e($canonical)?>"><meta property="og:image" content="<?=e($meta['image'])?>"><meta property="og:image:alt" content="<?=e($title)?>"><?php if (isset($meta['published'])): ?><meta property="article:published_time" content="<?=e($meta['published'])?>">
 <script type="application/ld+json"><?=json_encode([
  '@context'=>'https://schema.org','@type'=>'BlogPosting','mainEntityOfPage'=>$canonical,
@@ -58,10 +58,11 @@ function listing(array $posts): string {
  $description='Aqui você encontra histórias de alunos, conteúdos relacionados a empreendedorismo e muito mais.';
  ob_start(); ?>
 <main id="content"><?=readers_signup()?>
-<section class="shell blog-discovery" aria-labelledby="discovery-title"><h2 id="discovery-title" class="faixa-titulo"><span>Encontre uma publicação</span></h2><div class="discovery-controls"><form id="blog-search-form" class="blog-search" role="search" action="/blog/" method="get"><label for="blog-query" class="sr-only">Buscar por título, pessoa ou assunto</label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="blog-query" name="q" type="search" maxlength="120" value="<?=e($q)?>" placeholder="Busque um tema ou uma pessoa…" autocomplete="off"><input name="categoria" id="active-category" type="hidden" value="<?=$cat?>"><button type="submit">Buscar <?=ARROW?></button></form>
+<section class="shell blog-discovery" aria-labelledby="discovery-title"><h2 id="discovery-title" class="faixa-titulo"><span>Encontre uma publicação</span></h2><div class="discovery-controls"><form id="blog-search-form" class="blog-search" role="search" action="/blog/" method="get">
+<div class="search-field"><label for="blog-query">Buscar por tema, pessoa ou assunto</label><div class="search-input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="blog-query" name="q" type="search" maxlength="120" value="<?=e($q)?>" placeholder="Busque um tema ou uma pessoa…" autocomplete="off"></div></div><input name="categoria" id="active-category" type="hidden" value="<?=$cat?>">
 <fieldset class="date-filters">
- <legend>Data de publicação</legend>
- <?php foreach (['from'=>['De','de',$from],'to'=>['Até','ate',$to]] as $id=>[$label,$name,$value]): ?>
+ <legend class="sr-only">Data de publicação</legend>
+ <?php foreach (['from'=>['Publicado a partir de','de',$from],'to'=>['Publicado até','ate',$to]] as $id=>[$label,$name,$value]): ?>
  <div class="date-field">
   <label for="date-<?=$id?>"><?=$label?></label>
   <div class="date-control" data-empty="<?=$value===''?'true':'false'?>">
@@ -70,7 +71,7 @@ function listing(array $posts): string {
   </div>
  </div>
  <?php endforeach ?>
-</fieldset></div>
+</fieldset><button type="submit" class="btn btn--escuro search-submit">Buscar <?=ARROW?></button></form></div>
 <p id="date-filter-error" class="date-error" role="status"<?=$error?'':' hidden'?>><?=e($error)?></p>
 <h3 id="category-heading" class="discovery-label">Categorias</h3>
 <div class="category-filters" role="group" aria-labelledby="category-heading"><?php foreach([''=>'Todos']+array_map(fn($c)=>$c['label'],categories()) as $key=>$label): ?><a class="category-filter<?=$cat===$key?' active':''?>" href="<?=e($href($key))?>" data-filter="<?=e($key)?>"<?=$cat===$key?' aria-current="true"':''?>><?=e($label)?> <span data-filter-count><?=$count($key)?></span></a><?php endforeach ?></div>

@@ -87,7 +87,7 @@ O axe-core (regra `color-contrast`) não encontrou nenhuma falha nas 9 telas tes
 | `--fs-h4` | 18 px | 600 | 1,3 | Títulos de formulário |
 | `--fs-h5` | 16 px | 800, caixa alta | 1,4 | Rótulos de bloco |
 | `--fs-h6` | 14 px | 600, caixa alta | 1,4 | Sobretítulos |
-| `--fs-leitura` | 17 → 19 px | 400 | 1,78 | Corpo do artigo (até 68 caracteres por linha) |
+| `--fs-leitura` | 17 → 19 px | 400 | 1,78 | Corpo do artigo (coluna de 760 px, cerca de 65 a 72 caracteres por linha) |
 | `--fs-lead` | 18 → 21 px | 400 | 1,6 | Primeiro parágrafo, subtítulo do post |
 | `--fs-corpo` | 16 px | 400 | 1,65 | Texto geral |
 | `--fs-pequeno` | 14 px | 400/600 | 1,5 | Rótulos, ajuda, tabelas |
@@ -98,7 +98,10 @@ O axe-core (regra `color-contrast`) não encontrou nenhuma falha nas 9 telas tes
 ## 4. Espaçamento, raios e sombras
 
 - Espaçamento base 4 px: `--esp-1` 4 · `--esp-2` 8 · `--esp-3` 12 · `--esp-4` 16 · `--esp-5` 24 · `--esp-6` 32 · `--esp-7` 48 · `--esp-8` 64 · `--esp-9` 96.
-- Largura máxima: `--largura-max` 1200 px, com margem lateral fluida de 20 a 40 px.
+- Largura máxima: `--largura-max` 1400 px (cabeçalho, listagem, post, administração e rodapé), com margem lateral fluida `--margem-lateral` de 16 a 48 px. **Para alargar ou estreitar o blog, mude só `--largura-max` em `tokens.css`.**
+- Medidas do post: `--largura-leitura` 760 px (texto corrido, cerca de 65 a 72 caracteres por linha), `--largura-midia` 1200 px (imagem de destaque) e `--largura-destaque` 960 px (imagens, vídeos e citações dentro do texto, a partir de 1100 px de tela).
+- Grade de cards: 3 colunas a partir de 1025 px, 2 colunas até 1024 px e 1 coluna até 640 px.
+- Controles da busca: `--altura-controle` 52 px, igual para o campo, as datas e o botão "Buscar".
 - Raios: a arte é reta, então os raios são pequenos. `--raio-0` (faixas e badges), `--raio-1` 4 px (botões, cards, campos), `--raio-2` 8 px (painéis e tabelas), `--raio-pill` (chips de filtro e compartilhar).
 - Sombras: `--sombra-1` (painéis da administração), `--sombra-2` (menus e diálogos), `--sombra-faixa` (sombra amarela sólida de 6 px, usada no hover dos cards e no formulário do hero).
 
