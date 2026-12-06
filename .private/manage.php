@@ -91,7 +91,7 @@ function manage_blog(string $method): never {
     $search = is_string($_GET['q'] ?? null) ? mb_substr(trim($_GET['q']),0,120) : '';
     ob_start();
     ?>
-<main class="shell management" id="content">
+<main class="management" id="content"><div class="shell">
     <div class="admin-toolbar"><a class="back-link" href="/blog/">← Voltar para o blog</a><?=admin_navigation('gerenciar')?></div>
     <header class="create-heading"><h1>Gerenciar blog</h1></header>
     <?php if ($notice): ?><p class="management-notice" role="status"><?=e($notice)?></p><?php endif ?>
@@ -159,9 +159,9 @@ function manage_blog(string $method): never {
         </section>
     <?php endif ?>
     <?=admin_logout()?>
-</main>
+</div></main>
     <?php
-    echo document('Gerenciar blog',ob_get_clean(),'','', '<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/create.css?v=5"><link rel="stylesheet" href="/management.css?v=2"><link rel="stylesheet" href="/blocks.css?v=3">'.editorial_scripts((bool)$editing).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=3" defer></script>');
+    echo document('Gerenciar blog',ob_get_clean(),'','', '<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/create.css?v=6"><link rel="stylesheet" href="/admin.css?v=1"><link rel="stylesheet" href="/management.css?v=3"><link rel="stylesheet" href="/blocks.css?v=3">'.editorial_scripts((bool)$editing).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=3" defer></script>');
     exit;
 }
 
