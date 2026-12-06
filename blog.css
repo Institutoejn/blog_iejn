@@ -231,21 +231,23 @@ main{display:block}
 /* 5.2 Busca e filtros */
 .blog-discovery{margin-block:clamp(36px,5vw,64px) var(--esp-6)}
 .blog-discovery>h2{margin-bottom:var(--esp-5)}
-.discovery-controls{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:var(--esp-5);align-items:end;padding:clamp(16px,2.5vw,24px);background:var(--cor-superficie);border-radius:var(--raio-2)}
-.blog-search{display:flex;align-items:center;gap:10px;min-width:0;min-height:52px;padding:4px 4px 4px 16px;background:var(--c-branco);border:1.5px solid var(--cor-borda-campo);border-radius:var(--raio-1);transition:border-color var(--duracao),box-shadow var(--duracao)}
-.blog-search:focus-within{border-color:var(--cor-primaria);box-shadow:var(--anel-foco)}
-.blog-search>svg{color:var(--cor-texto-suave)}
-.blog-search input[type=search]{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:10px 0;font-size:1rem}
-.blog-search button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 18px;border:0;border-radius:var(--raio-1);background:var(--c-verde-noite);color:var(--c-branco);font-weight:var(--peso-semi)}
-.blog-search button:hover{background:var(--c-verde-700)}
-.blog-search button svg{width:16px;height:16px}
-.date-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
-.date-filters legend,.discovery-label{font:var(--peso-semi) var(--fs-pequeno)/1.3 var(--fonte-corpo);color:var(--cor-texto);margin:0 0 8px}
-.date-field{display:flex;flex-direction:column;gap:4px;min-width:0}
-.date-field label{font-size:var(--fs-legenda);color:var(--cor-texto-suave)}
-.date-control{position:relative;min-width:0}
-.date-control input{display:block;width:100%;min-width:0;min-height:52px;padding:10px 12px;border:1.5px solid var(--cor-borda-campo);border-radius:var(--raio-1);background:var(--c-branco);color:var(--cor-texto);font-size:1rem;color-scheme:light}
-.date-control input:focus{outline:none;border-color:var(--cor-primaria);box-shadow:var(--anel-foco)}
+.discovery-controls{padding:clamp(16px,2.5vw,24px);background:var(--cor-superficie);border-radius:var(--raio-2)}
+/* Busca, "Publicado a partir de", "Publicado até" e o botão numa grade só: todos os campos têm
+   rótulo visível e a mesma altura (--altura-controle), alinhados pela base. */
+.blog-search{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.4fr) auto;align-items:end;gap:var(--esp-4)}
+.search-field,.date-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.search-field>label,.date-field>label{font:var(--peso-semi) var(--fs-pequeno)/1.3 var(--fonte-corpo);color:var(--cor-texto)}
+.search-input,.date-control{position:relative;min-width:0}
+.search-input>svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--cor-texto-suave);pointer-events:none}
+.search-input input,.date-control input{display:block;width:100%;min-width:0;height:var(--altura-controle);margin:0;padding:0 12px;border:1.5px solid var(--cor-borda-campo);border-radius:var(--raio-1);background:var(--c-branco);color:var(--cor-texto);font-size:1rem;line-height:1.2;transition:border-color var(--duracao),box-shadow var(--duracao)}
+.search-input input{padding-left:44px;-webkit-appearance:none;appearance:none}
+.date-control input{color-scheme:light}
+.search-input input:hover,.date-control input:hover{border-color:var(--cor-primaria)}
+.search-input input:focus,.date-control input:focus{outline:none;border-color:var(--cor-primaria);box-shadow:var(--anel-foco)}
+.date-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--esp-4);min-width:0}
+.search-submit{height:var(--altura-controle);min-height:var(--altura-controle);padding-block:0;padding-inline:24px;white-space:nowrap}
+.search-submit svg{width:16px;height:16px}
+.discovery-label{font:var(--peso-semi) var(--fs-pequeno)/1.3 var(--fonte-corpo);color:var(--cor-texto);margin:0 0 8px}
 .date-control input[aria-invalid=true]{border-color:var(--cor-erro)}
 .date-placeholder{display:none;pointer-events:none}
 .js .date-control[data-empty="true"]:not(:focus-within) input:not(:user-invalid){color:transparent}
@@ -311,11 +313,17 @@ main{display:block}
 .article-deck{max-width:62ch;margin:0 auto var(--esp-5);font-size:var(--fs-lead);line-height:1.6;color:var(--cor-texto-corpo)}
 .article-meta{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 12px;color:var(--cor-texto-suave);font-size:var(--fs-pequeno)}
 .article-meta>span:first-child{font-weight:var(--peso-semi);color:var(--cor-texto)}
-.article-hero-frame{position:relative;margin:0 auto var(--esp-7);max-width:1100px}
+.article-hero-frame{position:relative;margin:0 auto var(--esp-7);max-width:var(--largura-midia)}
 .article-hero-frame::before{content:"";position:absolute;z-index:-1;inset:auto -14px -14px auto;width:42%;height:60%;background:var(--c-amarelo)}
 .article-hero-frame{isolation:isolate}
 .article-hero{width:100%;aspect-ratio:16/9;max-height:620px;object-fit:cover;object-position:center 40%;border-radius:var(--raio-1)}
-.reading-column{max-width:calc(var(--largura-leitura) + 0px);margin-inline:auto}
+.reading-column{max-width:var(--largura-leitura);margin-inline:auto}
+/* No layout largo, mídia e citações do post "saem" da coluna de leitura até --largura-destaque;
+   o texto corrido continua com cerca de 68 caracteres por linha. */
+@media(min-width:1100px){
+  .article-body>:is(figure,.article-media,blockquote,.article-shorts,.wp-block-columns),.article-body>.article-text>:is(figure,blockquote){margin-inline:calc((100% - var(--largura-destaque))/2)}
+  .article-body>table,.article-body>.article-text>table{width:var(--largura-destaque);margin-inline:calc((100% - var(--largura-destaque))/2)}
+}
 
 /* 5.6 Corpo do artigo: leitura confortável */
 .article-body{font-size:var(--fs-leitura);line-height:var(--lh-leitura);color:var(--cor-texto-corpo);overflow-wrap:anywhere;text-wrap:pretty}
@@ -490,7 +498,8 @@ main{display:block}
   .footer-grid{grid-template-columns:1fr 1fr;gap:36px}
   .footer-brand{grid-column:1/-1;flex-direction:row;justify-content:space-between}
   .social-links{grid-template-columns:repeat(6,40px)}
-  .discovery-controls{grid-template-columns:minmax(0,1fr)}
+  .blog-search{grid-template-columns:minmax(0,1fr) auto}
+  .search-field{grid-column:1/-1}
   .podjovens--strip{grid-template-columns:auto minmax(0,1fr)}
   .podjovens--strip .btn{grid-column:1/-1;justify-self:start}
   .support-cta{grid-template-columns:minmax(0,1fr)}
@@ -506,11 +515,9 @@ main{display:block}
   .r-form-panel{box-shadow:6px 6px 0 var(--c-amarelo)}
   .r-topic-line{gap:8px 20px}
   .section-heading{display:block}
+  .blog-search,.date-filters{grid-template-columns:minmax(0,1fr)}
+  .search-submit{width:100%}
   .section-count{display:block;margin-top:10px}
-  .date-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .blog-search{padding-left:12px}
-  .blog-search button{padding:8px 12px}
-  .blog-search button svg{display:none}
   .podjovens--strip{border-left-width:6px;gap:var(--esp-4)}
   .podjovens-icon{width:48px;height:48px}.podjovens-icon svg{width:24px;height:24px}
   .podjovens .btn{width:100%}
@@ -533,7 +540,6 @@ main{display:block}
   .r-privacy-identity,.r-privacy-retention{display:block}
   .r-privacy-identity dt,.r-privacy-retention dt{margin-top:12px}
 }
-@media(max-width:360px){.date-filters{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}

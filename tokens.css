@@ -80,12 +80,17 @@
   --fs-pequeno:.875rem; --fs-legenda:.8125rem; --fs-botao:.9375rem; --fs-faixa:.75rem;
 
   --lh-display:1.02; --lh-titulo:1.12; --lh-subtitulo:1.3; --lh-corpo:1.65; --lh-leitura:1.78;
-  --largura-leitura:68ch;
+  --largura-leitura:760px; /* coluna de texto do post: cerca de 65 a 72 caracteres por linha */
 
   /* ---------- Espaçamento (base 4 px) ---------- */
   --esp-1:4px; --esp-2:8px; --esp-3:12px; --esp-4:16px; --esp-5:24px;
   --esp-6:32px; --esp-7:48px; --esp-8:64px; --esp-9:96px;
-  --largura-max:1200px; --margem-lateral:clamp(20px,4vw,40px);
+  /* Largura do layout: mude só aqui. --largura-max vale para cabeçalho, listagem, post e rodapé.
+     O texto corrido do post continua em --largura-leitura (760 px, cerca de 65 a 72 caracteres). */
+  --largura-max:1400px; --margem-lateral:clamp(16px,4vw,48px);
+  --largura-midia:1200px;     /* imagem de destaque do post */
+  --largura-destaque:960px;   /* imagens, vídeos e citações dentro do post (telas a partir de 1100 px) */
+  --altura-controle:52px;     /* altura comum de campos e botão na busca */
 
   /* ---------- Raios, sombras, bordas, movimento ---------- */
   --raio-0:0; --raio-1:4px; --raio-2:8px; --raio-3:16px; --raio-pill:999px;
