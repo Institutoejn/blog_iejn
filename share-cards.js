@@ -9,40 +9,89 @@
    const candidate=line?line+' '+word:word;if(ctx.measureText(candidate).width>width&&line){output.push(line);line=word;}else line=candidate;
   }if(line)output.push(line);return output;
  }
- function fit(ctx,text,width,height,max,min=28,family='Reaktif'){
-  for(let size=max;size>=min;size--){ctx.font=`700 ${size}px ${family}`;const rows=lines(ctx,text,width);if(rows.length*size*1.23<=height)return {rows,size};}
-  throw Error('O título está longo demais para o card. Use um título de até 180 caracteres.');
+ /* Cards de compartilhamento na identidade do blog (tokens.css): verde-noite, amarelo e Poppins 800.
+    A foto ocupa o topo em sangria total e se funde ao fundo; o texto fica ancorado embaixo,
+    então títulos curtos ou longos não deixam vazios no card. */
+ const C={noite:'#061A17',verde:'#123A32',amarelo:'#FDD31F',laranja3:'#F5A524',laranja5:'#E8891A',branco:'#FFFFFF',claro:'#B8C7C1'};
+ const LAYOUT={
+  // Stories: o Instagram cobre ~250 px no topo (perfil) e ~270 px embaixo (resposta); o conteúdo fica entre eles.
+  story:{h:1920,logoY:250,footerBase:1680,minPhoto:860,maxPhoto:1200,titleMax:96,titleMin:52,maxLines:5},
+  feed:{h:1350,logoY:56,footerBase:1262,minPhoto:600,maxPhoto:820,titleMax:78,titleMin:44,maxLines:4}
+ };
+ const PAD=72,TEXT_W=1080-PAD*2;
+ function fit(ctx,text,width,height,max,min,maxLines){
+  const words=String(text).split(/\s+/);
+  for(let size=max;size>=min;size-=2){ctx.font=`800 ${size}px Poppins`;if(words.some(w=>ctx.measureText(w).width>width))continue;const rows=lines(ctx,text,width);if(rows.length<=maxLines&&rows.length*size*1.1<=height)return {rows,size};}
+  ctx.font=`800 ${min}px Poppins`;const rows=lines(ctx,text,width);
+  if(rows.length>maxLines){rows.length=maxLines;let last=rows[maxLines-1];while(last&&ctx.measureText(last+'…').width>width)last=last.replace(/\s*\S+$/,'');rows[maxLines-1]=(last||rows[maxLines-1])+'…';}
+  return {rows,size:min};
  }
- function cover(ctx,img,x,y,w,h){const ratio=Math.max(w/img.naturalWidth,h/img.naturalHeight),sw=w/ratio,sh=h/ratio;ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,28);ctx.clip();ctx.drawImage(img,(img.naturalWidth-sw)/2,(img.naturalHeight-sh)/2,sw,sh,x,y,w,h);ctx.restore();}
+ // Enquadramento "cover" com foco um pouco acima do centro, onde costumam estar os rostos.
+ function cover(ctx,img,x,y,w,h,focusY=.4){
+  const ratio=Math.max(w/img.naturalWidth,h/img.naturalHeight),sw=w/ratio,sh=h/ratio;
+  const sx=(img.naturalWidth-sw)/2,sy=Math.min(Math.max((img.naturalHeight-sh)*focusY,0),img.naturalHeight-sh);
+  ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);ctx.restore();
+ }
+ function spaced(ctx,value){if('letterSpacing' in ctx)ctx.letterSpacing=value;}
  async function render(data,format='story'){
   if(!data.title?.trim()||!data.image)throw Error('Informe o título e escolha uma capa para gerar os cards.');
-  await Promise.all([document.fonts.load('700 64px Reaktif'),document.fonts.load('400 28px Poppins'),document.fonts.load('700 32px Poppins')]);
-  const [image,logo]=await Promise.all([loadImage(data.image),loadImage(base+'/assets/logo.webp')]);
-  const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=format==='feed'?1350:1920;const ctx=canvas.getContext('2d');if(!ctx)throw Error('Seu navegador não permite gerar o card.');
-  ctx.fillStyle='#002d27';ctx.fillRect(0,0,1080,canvas.height);
-  const story=format!=='feed',brandY=story?230:64,imageY=story?355:185,imageH=story?520:440,titleY=story?1080:820,titleH=story?290:280;
-  ctx.fillStyle='#f7f6ee';ctx.beginPath();ctx.roundRect(64,brandY,328,92,16);ctx.fill();const lr=Math.min(280/logo.naturalWidth,66/logo.naturalHeight);ctx.drawImage(logo,86,brandY+(92-logo.naturalHeight*lr)/2,logo.naturalWidth*lr,logo.naturalHeight*lr);
-  ctx.fillStyle='#d8e7df';ctx.font='400 23px Poppins';ctx.fillText('HISTÓRIAS QUE TRANSFORMAM',430,brandY+53);
-  cover(ctx,image,64,imageY,952,imageH);
-  ctx.fillStyle='#ffa500';ctx.fillRect(64,imageY+imageH+36,44,5);
-  ctx.font='700 26px Poppins';ctx.fillStyle='#ffd387';const categoryLines=lines(ctx,data.category||'Blog do EJN',880);categoryLines.slice(0,2).forEach((line,i)=>ctx.fillText(line,64,imageY+imageH+82+i*32));
-  const title=fit(ctx,data.title,952,titleH,story?70:66,30);ctx.font=`700 ${title.size}px Reaktif`;ctx.fillStyle='#fff';title.rows.forEach((line,i)=>ctx.fillText(line,64,titleY+i*title.size*1.23));
-  ctx.fillStyle='#e0eae3';ctx.font='400 28px Poppins';ctx.fillText('Conheça a história completa no Blog do EJN.',64,story?1430:1172);
-  ctx.fillStyle='#ffa500';ctx.font='700 25px Poppins';ctx.fillText('Juntos, podemos criar o impossível.',64,story?1480:1220);
-  ctx.font='400 21px Poppins';ctx.fillStyle='#d8e7df';ctx.fillText('escolajovensdenegocios.com/blog',64,story?1530:1280);
-  if(story){ctx.save();ctx.strokeStyle='#8ba99d';ctx.setLineDash([8,8]);ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(250,1574,580,94,47);ctx.stroke();ctx.restore();/* Reserva para a figurinha de link; sem simular um botão funcional na imagem. */}
-  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('Não foi possível preparar o arquivo de imagem.');
-  return {blob,canvas,file:new File([blob],`ejn-${data.slug||'previa'}-${story?'stories':'feed'}.png`,{type:'image/png'}),width:1080,height:canvas.height};
+  const story=format!=='feed',L=story?LAYOUT.story:LAYOUT.feed,W=1080,H=L.h;
+  await Promise.all(['800 80px Poppins','600 28px Poppins','400 28px Poppins','48px Yellowtail'].map(f=>document.fonts.load(f).catch(()=>null)));
+  const [image,logo]=await Promise.all([loadImage(data.image),loadImage(base+'/assets/logo.webp').catch(()=>null)]);
+  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d');if(!ctx)throw Error('Seu navegador não permite gerar o card.');
+  ctx.fillStyle=C.noite;ctx.fillRect(0,0,W,H);
+  // Rodapé: frase manuscrita da marca + endereço do blog.
+  const footerTop=L.footerBase-96;
+  // Título: maior tamanho que caiba, sem invadir a área mínima da foto.
+  const stripH=story?64:56,gapStrip=story?32:26,gapFooter=story?60:44;
+  const titleRoom=footerTop-gapFooter-(L.minPhoto-160)-stripH-gapStrip;
+  spaced(ctx,'-1px');const title=fit(ctx,data.title.trim(),TEXT_W,titleRoom,L.titleMax,L.titleMin,L.maxLines);
+  const lineH=Math.round(title.size*1.1),titleH=title.rows.length*lineH;
+  const stripTop=footerTop-gapFooter-titleH-gapStrip-stripH;
+  const photoBottom=Math.max(L.minPhoto,Math.min(L.maxPhoto,stripTop+170));
+  // Foto em sangria total, fundida ao verde-noite. Imagens muito horizontais (ex.: 16:9 ou artes com texto)
+  // não são cortadas: aparecem inteiras sobre uma versão desfocada delas mesmas.
+  const imgRatio=image.naturalWidth/image.naturalHeight,areaRatio=W/photoBottom;
+  if(imgRatio>areaRatio*1.18){
+   ctx.save();ctx.beginPath();ctx.rect(0,0,W,photoBottom);ctx.clip();ctx.filter='blur(40px) brightness(.72) saturate(1.2)';cover(ctx,image,-80,-80,W+160,photoBottom+160);ctx.restore();
+   const ih=Math.round(W*image.naturalHeight/image.naturalWidth),top=L.logoY+(story?150:120),bottom=photoBottom-170;
+   const y=Math.max(top,Math.round(top+(bottom-top-ih)/2));
+   // Bordas superior e inferior esmaecidas para a foto se fundir ao fundo desfocado.
+   const layer=document.createElement('canvas');layer.width=W;layer.height=ih;const lc=layer.getContext('2d');
+   lc.imageSmoothingEnabled=true;lc.imageSmoothingQuality='high';lc.drawImage(image,0,0,W,ih);
+   const fade=Math.min(200,ih*.25),mask=lc.createLinearGradient(0,0,0,ih);
+   mask.addColorStop(0,'rgba(0,0,0,0)');mask.addColorStop(fade/ih,'#000');mask.addColorStop(1-fade/ih,'#000');mask.addColorStop(1,'rgba(0,0,0,0)');
+   lc.globalCompositeOperation='destination-in';lc.fillStyle=mask;lc.fillRect(0,0,W,ih);ctx.drawImage(layer,0,y);
+  }else cover(ctx,image,0,0,W,photoBottom);
+  let g=ctx.createLinearGradient(0,photoBottom-Math.round(photoBottom*.42),0,photoBottom);
+  g.addColorStop(0,'rgba(6,26,23,0)');g.addColorStop(.6,'rgba(6,26,23,.72)');g.addColorStop(1,C.noite);ctx.fillStyle=g;ctx.fillRect(0,0,W,photoBottom+1);
+  g=ctx.createLinearGradient(0,0,0,L.logoY+150);g.addColorStop(0,'rgba(6,26,23,.55)');g.addColorStop(1,'rgba(6,26,23,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,L.logoY+150);
+  // Logo institucional sobre placa branca.
+  if(logo){const lh=story?76:60,lw=logo.naturalWidth*lh/logo.naturalHeight,px=22,py=16;ctx.fillStyle=C.branco;ctx.beginPath();ctx.roundRect(PAD,L.logoY,lw+px*2,lh+py*2,6);ctx.fill();ctx.drawImage(logo,PAD+px,L.logoY+py,lw,lh);}
+  // Categoria em faixa amarela (como os títulos de seção do blog).
+  ctx.font=`800 ${story?28:24}px Poppins`;spaced(ctx,story?'2.5px':'2px');let label=String(data.category||'Blog do EJN').toUpperCase();
+  while(ctx.measureText(label).width>TEXT_W-48&&label.length>3)label=label.slice(0,-2).trimEnd()+'…';
+  const lw=ctx.measureText(label).width+44;ctx.fillStyle=C.amarelo;ctx.fillRect(PAD,stripTop,lw,stripH);ctx.fillStyle=C.noite;ctx.textBaseline='middle';ctx.fillText(label,PAD+22,stripTop+stripH/2+2);ctx.textBaseline='alphabetic';
+  // Título.
+  ctx.font=`800 ${title.size}px Poppins`;spaced(ctx,'-1px');ctx.fillStyle=C.branco;
+  const titleTop=stripTop+stripH+gapStrip;title.rows.forEach((row,i)=>ctx.fillText(row,PAD,titleTop+i*lineH+title.size*.86));
+  // Rodapé.
+  spaced(ctx,'0px');ctx.fillStyle=C.amarelo;ctx.font=`${story?54:46}px Yellowtail`;ctx.fillText('Conhecimento que move',PAD,L.footerBase-46);
+  ctx.fillStyle=C.claro;ctx.font=`600 ${story?28:25}px Poppins`;ctx.fillText('Leia no Blog do EJN · escolajovensdenegocios.com/blog',PAD,L.footerBase);
+  // Assinatura de cor: degradê amarelo → laranja na base.
+  g=ctx.createLinearGradient(0,0,W,0);g.addColorStop(0,C.amarelo);g.addColorStop(.55,C.laranja3);g.addColorStop(1,C.laranja5);ctx.fillStyle=g;ctx.fillRect(0,H-14,W,14);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.92));if(!blob)throw Error('Não foi possível preparar o arquivo de imagem.');
+  return {blob,canvas,file:new File([blob],`ejn-${data.slug||'previa'}-${story?'stories':'feed'}.jpg`,{type:'image/jpeg'}),width:W,height:H};
  }
  async function copy(text,status){try{await navigator.clipboard.writeText(text);status.textContent='Copiado!';return true;}catch{status.textContent='Selecione e copie o texto abaixo.';const input=el('textarea','copy-fallback');input.value=text;input.readOnly=true;status.append(input);input.focus();input.select();return false;}}
  const call=data=>`${data.title}\n\n${data.description||'Conheça essa história no Blog do EJN.'}\n\n${data.url}`;
  function open(data,initial='story',draft=false){
   const dialog=el('dialog','share-dialog'),header=el('div','dialog-heading'),title=el('h2',null,draft?'Prévia dos cards':'Compartilhe uma história que transforma'),close=el('button','management-button','Fechar');close.type='button';close.addEventListener('click',()=>dialog.close());header.append(title,close);
-  const intro=el('p','share-guidance','Seu card já está formatado para Stories. Use Compartilhar imagem… e escolha Instagram, se disponível no menu do aparelho. Você também pode baixar o card, copiar o link e usar Abrir Instagram. Lá, escolha Stories, selecione a imagem e adicione a figurinha de link. O atalho abre o app ou o site conforme o aparelho; não anexa o card automaticamente.'),choices=el('div','share-format'),preview=el('div','share-card-preview'),status=el('p','share-panel-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+  const intro=el('p','share-guidance','Card pronto para os Stories. No celular, toque em Compartilhar imagem… e escolha Instagram. No computador, baixe o card e envie para o celular. Nos Stories, adicione a figurinha de link com o endereço da matéria (use Copiar link).'),choices=el('div','share-format'),preview=el('div','share-card-preview'),status=el('p','share-panel-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   const actions=el('div','share-panel-actions'),download=el('button','donate','Baixar card'),native=el('button','management-button','Compartilhar imagem…'),copyLink=el('button','management-button','Copiar link'),copyCall=el('button','management-button','Copiar chamada + link');[download,native,copyLink,copyCall].forEach(b=>b.type='button');
-  const instagram=el('a','management-button','Abrir Instagram ↗');instagram.href='https://www.instagram.com/';instagram.target='_blank';instagram.rel='noopener noreferrer';instagram.setAttribute('aria-label','Abrir Instagram em outra aba ou no aplicativo, conforme o aparelho');instagram.addEventListener('click',()=>{status.textContent='No Instagram, escolha Stories e selecione o card que você baixou. Depois adicione a figurinha de link. Abrir o Instagram não anexa a imagem automaticamente.';});
+  const instagram=el('a','management-button','Abrir Instagram ↗');instagram.href='https://www.instagram.com/';instagram.target='_blank';instagram.rel='noopener noreferrer';instagram.setAttribute('aria-label','Abrir Instagram em outra aba ou no aplicativo, conforme o aparelho');instagram.addEventListener('click',()=>{status.textContent='No Instagram, escolha Stories e selecione o card baixado. Depois adicione a figurinha de link. Abrir o Instagram não anexa a imagem automaticamente.';});
   let prepared=null,objectURL=null,version=0;const formats=[];
-  async function prepare(format){instagram.hidden=format!=='story';if(!draft)intro.textContent=format==='story'?'Seu card já está formatado para Stories. Use Compartilhar imagem… e escolha Instagram, se disponível no menu do aparelho. Você também pode baixar o card, copiar o link e usar Abrir Instagram. Lá, escolha Stories, selecione a imagem e adicione a figurinha de link. O atalho abre o app ou o site conforme o aparelho; não anexa o card automaticamente.':'Baixe o card de feed para anexar manualmente ao WhatsApp ou LinkedIn. Use Copiar chamada + link para levar o texto da matéria. O botão LinkedIn compartilha o endereço e usa a prévia do próprio site.';const current=++version;prepared=null;download.disabled=native.disabled=true;native.hidden=true;status.textContent='Preparando card com a capa e o título da matéria…';formats.forEach(([b,k])=>b.setAttribute('aria-pressed',String(k===format)));preview.replaceChildren();try{const result=await render(data,format);if(!dialog.open||current!==version)return;if(objectURL)URL.revokeObjectURL(objectURL);prepared=result;objectURL=URL.createObjectURL(result.blob);const image=el('img');image.src=objectURL;image.alt=`Prévia ${format==='story'?'Stories':'feed'}: ${data.title}`;preview.append(image);download.disabled=false;native.hidden=!(navigator.share&&navigator.canShare?.({files:[result.file]}));native.disabled=false;status.textContent=`Card pronto: ${result.width} × ${result.height} px.${format==='story'?' A área pontilhada está reservada para sua figurinha de link.':''}`;}catch(e){if(current===version)status.textContent=e.message;}}
+  async function prepare(format){instagram.hidden=format!=='story';if(!draft)intro.textContent=format==='story'?'Card pronto para os Stories. No celular, toque em Compartilhar imagem… e escolha Instagram. No computador, baixe o card e envie para o celular. Nos Stories, adicione a figurinha de link com o endereço da matéria (use Copiar link).':'Baixe o card de feed para anexar manualmente ao WhatsApp ou LinkedIn. Use Copiar chamada + link para levar o texto da matéria. O botão LinkedIn compartilha o endereço e usa a prévia do próprio site.';const current=++version;prepared=null;download.disabled=native.disabled=true;native.hidden=true;status.textContent='Preparando card com a capa e o título da matéria…';formats.forEach(([b,k])=>b.setAttribute('aria-pressed',String(k===format)));preview.replaceChildren();try{const result=await render(data,format);if(!dialog.open||current!==version)return;if(objectURL)URL.revokeObjectURL(objectURL);prepared=result;objectURL=URL.createObjectURL(result.blob);const image=el('img');image.src=objectURL;image.alt=`Prévia ${format==='story'?'Stories':'feed'}: ${data.title}`;preview.append(image);download.disabled=false;native.hidden=!(navigator.share&&navigator.canShare?.({files:[result.file]}));native.disabled=false;status.textContent=`Card pronto: ${result.width} × ${result.height} px.${format==='story'?' Deixe livre o topo e a base ao posicionar a figurinha de link, onde o Instagram mostra seus botões.':''}`;}catch(e){if(current===version)status.textContent=e.message;}}
   for(const [key,label]of[['story','Stories · 1080 × 1920'],['feed','Feed · 1080 × 1350']]){const b=el('button','management-button',label);b.type='button';b.addEventListener('click',()=>prepare(key));formats.push([b,key]);choices.append(b);}
   download.addEventListener('click',()=>{if(!prepared)return;const a=el('a');a.href=objectURL;a.download=prepared.file.name;a.click();status.textContent='Download iniciado. Compartilhe a imagem no aplicativo desejado.';});
   native.addEventListener('click',()=>{if(!prepared)return;/* chamada imediata: mantém a ativação transitória do clique */const request=navigator.share({files:[prepared.file]});request.then(()=>{status.textContent='Imagem enviada ao compartilhamento do aparelho.';}).catch(e=>{status.textContent=e.name==='AbortError'?'Compartilhamento cancelado. O download continua disponível.':'O aparelho não concluiu o compartilhamento. Use Baixar card.';});});

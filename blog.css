@@ -281,7 +281,7 @@ main{display:block}
 .feed{padding-bottom:clamp(48px,7vw,96px)}
 .post-section{margin-bottom:clamp(40px,6vw,72px);scroll-margin-top:24px}
 .js .post-section:not(.section-visible){display:none}
-.section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--esp-5);margin-bottom:var(--esp-6);padding-bottom:var(--esp-4);border-bottom:2px solid var(--c-verde-noite)}
+.section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--esp-5);margin-bottom:var(--esp-6)}
 .section-heading h2{margin:0 0 10px}
 .section-heading p{margin:0;color:var(--cor-texto-suave);font-size:var(--fs-pequeno);max-width:60ch}
 .section-count{white-space:nowrap;font-size:var(--fs-legenda);font-weight:var(--peso-semi);color:var(--cor-texto-suave)}
