@@ -99,7 +99,8 @@ function r_admin(string $method): void {
  $autoRoutes=json_decode(r_setting('automatic_routes','[]'),true) ?: [];
 ?>
 <?php if(r_setting('schema')!=='2'): ?><form method="post" class="r-notice"><?=csrf_input()?><p>Atualize a estrutura do módulo para habilitar o SMTP e sua proteção de volume.</p><button class="r-button" name="action" value="install">Atualizar estrutura de leitores</button></form><?php endif ?>
-<div class="r-admin-jump"><a href="#r-audience">Leitores</a><a href="#r-distribution">Preparar distribuição</a><a href="#r-history">Histórico e fila</a><a href="#r-settings">Configurações</a></div>
+<?=r_email_checklist_html()?>
+<div class="r-admin-jump"><a href="#r-status">Situação do envio</a><a href="#r-audience">Leitores</a><a href="#r-distribution">Preparar distribuição</a><a href="#r-history">Histórico e fila</a><a href="#r-settings">Configurações</a></div>
 <div class="r-metrics"><?php foreach(['active'=>'E-mails ativos','pending'=>'Pendentes','unsubscribed'=>'Descadastrados','suppressed'=>'Suprimidos'] as $key=>$label): ?><div><strong><?=$totals[$key]?></strong><span><?=$label?></span></div><?php endforeach ?></div>
 <p class="r-fineprint">Contagem de endereços de e-mail, sem vincular inscrições de outros serviços.</p>
 <section class="r-admin-section" id="r-audience"><h2>Leitores</h2><p>Últimos 50 cadastros. Os contatos ficam mascarados nesta tela.</p><div class="r-table-wrap"><table><thead><tr><th>Canal / contato</th><th>Estado</th><th>Frequência</th><th>Autorização / confirmação (UTC)</th><th>Ação</th></tr></thead><tbody>
@@ -124,10 +125,39 @@ function r_admin(string $method): void {
 <?php foreach(['email'=>'e-mail'] as $ch=>$label): ?><label class="r-check"><input type="checkbox" name="live_<?=$ch?>" value="1"<?=r_setting('live_'.$ch)==='1'?' checked':''?><?=r_provider($ch)?'':' disabled'?>><span>Ativar processamento real de <?=$label?> após homologação do provedor.</span></label><?php endforeach ?>
 <label class="r-check"><input name="digest_enabled" value="1" type="checkbox"<?=r_setting('digest_enabled')==='1'?' checked':''?>><span>Habilitar a montagem diária das matérias aprovadas para resumo.</span></label><div class="r-field"><label for="digest-time">Horário diário — America/Sao_Paulo</label><input id="digest-time" name="digest_time" type="time" value="<?=e(r_setting('digest_time','18:00'))?>" required></div>
 <label class="r-check"><input name="automatic" value="1" type="checkbox"<?=r_setting('automatic')==='1'?' checked':''?>><span>Autorizar distribuição automática SOMENTE de futuras publicações. Esta autorização será registrada.</span></label><?=r_routes_fields($autoRoutes,'automatic')?><button class="r-button" name="action" value="settings">Salvar configurações</button></form>
-<p class="r-notice">Cron CLI necessário. Nenhum processamento em massa ocorre ao salvar uma matéria ou abrir uma página. Configure a rotina somente no ambiente aprovado.</p></section>
+<p class="r-notice">Os envios saem pelo Cron Job da Hostinger (a cada 5 minutos), nunca ao salvar uma matéria ou abrir uma página. Comando: <code>php <?=e(realpath(__DIR__.'/worker.php') ?: '.private/readers/worker.php')?></code></p></section>
 <section class="r-admin-section"><h2>Auditoria recente</h2><div class="r-table-wrap"><table><thead><tr><th>Data UTC</th><th>Responsável</th><th>Evento</th><th>Referência / detalhe</th></tr></thead><tbody><?php foreach($audits as $a): ?><tr><td><?=e($a['created_at'])?></td><td><?=e($a['actor'])?></td><td><?=e($a['event'])?></td><td><?=e($a['subject'])?><br><small><?=e($a['detail'])?></small></td></tr><?php endforeach ?></tbody></table></div></section>
 <?php endif ?><?=admin_logout()?></div></main>
-<?php echo document('Leitores e distribuição',ob_get_clean(),'Administração dos leitores e distribuição do BLOG EJN.',blog_canonical('gerenciar/leitores/'),'<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=2">');
+<?php echo document('Leitores e distribuição',ob_get_clean(),'Administração dos leitores e distribuição do BLOG EJN.',blog_canonical('gerenciar/leitores/'),'<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=3">');
+}
+/** Situação do envio por e-mail, item a item, sem revelar senha nem contatos. */
+function r_email_checklist(): array {
+    $c=r_config();$smtp=$c['smtp'] ?? [];
+    $password=(string)($smtp['password'] ?? '');
+    if($password===''&&!empty($smtp['password_file']))$password=r_read_private_secret((string)$smtp['password_file']);
+    $passwordOk=$password!==''&&!str_contains($password,'PREENCHA')&&!str_contains($password,'COLE_A_');
+    $last=r_setting('worker_last_run');$lastTs=$last!==''?strtotime($last.' UTC'):0;
+    $routes=json_decode(r_setting('automatic_routes','[]'),true) ?: [];
+    $local=fn(string $utc)=>(new DateTimeImmutable($utc,new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('d/m/Y H:i');
+    return [
+        ['Arquivo .private/readers-config.php no servidor',is_file(__DIR__.'/../readers-config.php'),'Copie .private/readers/hostinger-config.example.php para .private/readers-config.php.'],
+        ['SMTP da Hostinger ligado',(bool)($smtp['enabled'] ?? false),"'enabled'=>true no bloco smtp."],
+        ['Senha da caixa de e-mail encontrada',$passwordOk,'Crie .private/readers-smtp.secret.txt só com a senha da caixa contato@.'],
+        ['Remetente igual ao usuário SMTP',filter_var($smtp['username'] ?? '',FILTER_VALIDATE_EMAIL)&&($smtp['username'] ?? '')===($smtp['from_email'] ?? ''),'username e from_email precisam ser o mesmo endereço.'],
+        ['Limite diário do plano conferido',(bool)($smtp['plan_limit_confirmed'] ?? false)&&(int)($smtp['budget_24h'] ?? 0)>0,"plan_limit_confirmed=>true e budget_24h abaixo do limite do hPanel."],
+        ['SPF e DKIM do domínio conferidos',(bool)($smtp['domain_authenticated'] ?? false),'Confira no hPanel em E-mails > Configurações de DNS; depois domain_authenticated=>true.'],
+        ['Extensão OpenSSL do PHP',extension_loaded('openssl'),'Ative em Avançado > Configuração do PHP.'],
+        ['Envio real de e-mail ativado',r_channel_live('email'),'Marque "Ativar processamento real de e-mail" em Configurações.'],
+        ['Formulário de inscrição aberto',r_setting('public_enabled')==='1','Marque "Abrir o formulário público de inscrição".'],
+        ['Envio automático de cada novo post',r_setting('automatic')==='1'&&in_array('email_each',$routes,true),'Marque a distribuição automática e "E-mail: a cada matéria aprovada".'],
+        ['Cron processando a fila',$lastTs>time()-1200,$lastTs?'Último processamento: '.$local($last).' (Brasília). Confira o Cron Job no hPanel.':'Nenhum processamento registrado. Crie o Cron Job no hPanel (a cada 5 minutos).',$lastTs?'Último processamento: '.$local($last).' (Brasília).':''],
+    ];
+}
+function r_email_checklist_html(): string {
+    $items=r_email_checklist();$done=count(array_filter($items,fn($i)=>$i[1]));
+    $html='<section class="r-admin-section r-status" id="r-status"><h2>Envio automático por e-mail: '.$done.' de '.count($items).' itens prontos</h2><p>Quando todos estiverem prontos, cada post novo é enviado sozinho aos leitores confirmados, alguns minutos depois de publicado.</p><ul class="r-checklist">';
+    foreach($items as $i){$ok=(bool)$i[1];$note=$ok?($i[3] ?? ''):$i[2];$html.='<li class="'.($ok?'is-ok':'is-pending').'"><span class="r-check-icon" aria-hidden="true">'.($ok?'✓':'!').'</span><span><strong>'.e($i[0]).'</strong><span class="sr-only">: '.($ok?'pronto':'pendente').'</span>'.($note!==''?'<small>'.e($note).'</small>':'').'</span></li>';}
+    return $html.'</ul></section>';
 }
 function r_routes_fields(array $selected,string $prefix): string {
     $labels=['email_each'=>'E-mail: a cada matéria aprovada','email_daily'=>'E-mail: resumo diário'];$html='<fieldset class="r-choices"><legend>Canais e frequências</legend>';

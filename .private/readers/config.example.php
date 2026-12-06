@@ -25,6 +25,7 @@ return [
         'one_click_dkim_verified'=>false,
     ],
     'test_recipients' => ['email' => []],
+    'automatic_delay_minutes' => 10, // Espera entre publicar e iniciar o envio automático.
     'export_admin_ids' => [], // Permissão específica; vazia impede exportações.
     'retention' => ['pending_days'=>30, 'history_days'=>180, 'audit_days'=>365, 'suppression_days'=>730],
     // Cadastros cancelados conservam apenas canal + HMAC após 180 dias,
