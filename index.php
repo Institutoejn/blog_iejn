@@ -14,6 +14,8 @@ try {
  require __DIR__.'/.private/views.php';
  require __DIR__.'/.private/auth.php';
  require __DIR__.'/.private/manage.php';
+ require __DIR__.'/.private/metrics.php';
+ require __DIR__.'/.private/hub.php';
  $c=config();$path=parse_url($_SERVER['REQUEST_URI'] ?? '/',PHP_URL_PATH) ?: '/';
  $https=isset($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off';
  if (($c['force_https'] ?? true) && !$https) redirect((mount_path()?'https://'.substr((string)parse_url(origin(),PHP_URL_HOST),5).$path:origin().$path).(!empty($_SERVER['QUERY_STRING'])?'?'.$_SERVER['QUERY_STRING']:''),308);
@@ -37,6 +39,7 @@ try {
   echo '</urlset>';
   exit;
  }
+ hub_endpoints($path,$method);
  readers_dispatch($path,$method);
  transport_endpoints($path,$method);
  editorial_endpoints($path,$method);
@@ -53,11 +56,11 @@ try {
  if ($method==='POST') {header('Allow: GET, HEAD');if(request_wants_json())json_response(['error'=>'O endereço de salvamento não corresponde a uma rota válida do blog. Confira os arquivos da atualização.','code'=>'INVALID_SAVE_ROUTE'],405);http_response_code(405);exit;}
  if (in_array($path,['/blog/criar/','/blog/criar','/criar/','/criar'],true)) {if(!admin())redirect('/entrar/');echo creator();exit;}
  $posts=all_posts();
- if (in_array($path,['/','/blog','/blog/'],true)) {echo listing($posts);exit;}
+ if (in_array($path,['/','/blog','/blog/'],true)) {metrics_record_view();echo metrics_attach(listing($posts));exit;}
  $slug=trim($path,'/');
  // Compatibilidade com links antigos /blog/slug/ e com os novos /slug/.
  if (str_starts_with($slug,'blog/')) $slug=substr($slug,5);
- foreach($posts as $post) if($post['slug']===$slug) {if($path!=='/'.$slug.'/')redirect('/'.$slug.'/',301);echo article($post,$posts);exit;}
+ foreach($posts as $post) if($post['slug']===$slug) {if($path!=='/'.$slug.'/')redirect('/'.$slug.'/',301);metrics_record_view((string)$post['id']);echo metrics_attach(article($post,$posts),(string)$post['id']);exit;}
  if(request_wants_json())json_response(['error'=>'Esta rota não existe nesta versão do blog. Confira se todos os arquivos da atualização foram copiados.','code'=>'ROUTE_NOT_FOUND'],404);
  http_response_code(404);echo document('Página não encontrada','<main id="content" class="status-page"><div class="shell"><span class="badge">Erro 404</span><h1>Página não <span class="destaque-manuscrito">encontrada</span></h1><p>O endereço pode ter mudado ou a publicação saiu do ar. Que tal voltar para o blog e descobrir outras histórias?</p><a class="btn btn--destaque" href="/blog/">Voltar ao blog</a></div></main>');
 } catch(Throwable $ex) {

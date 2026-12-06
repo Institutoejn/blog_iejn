@@ -117,8 +117,9 @@ function valid_date(string $s): bool {
  $date=DateTimeImmutable::createFromFormat('!Y-m-d',$s);
  return $date!==false && $date->format('Y-m-d')===$s;
 }
-function all_posts(): array {
- $rows=db()->query('SELECT * FROM iejn_posts ORDER BY published_at DESC,id DESC')->fetchAll();
+// Posts agendados (published_at no futuro) só aparecem para a administração e para o Hub.
+function all_posts(bool $includeScheduled=false): array {
+ $rows=db()->query('SELECT * FROM iejn_posts'.($includeScheduled?'':' WHERE published_at<=UTC_TIMESTAMP(6)').' ORDER BY published_at DESC,id DESC')->fetchAll();
  return array_map(function(array $r): array {
   $dt=new DateTimeImmutable($r['published_at'],new DateTimeZone('UTC'));
   return ['id'=>$r['id'],'slug'=>$r['slug'],'title'=>$r['title'],'date'=>$dt->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('Y-m-d'),'createdAt'=>$dt->format('Y-m-d\TH:i:s.uP'),'excerpt'=>$r['excerpt'],'content'=>$r['content'],'image'=>$r['image'],'alt'=>$r['title'],'category'=>$r['category']];

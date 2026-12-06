@@ -135,7 +135,7 @@ function manage_blog(string $method): never {
                 </form>
             </div>
             <?php
-            $posts = all_posts();
+            $posts = all_posts(true);
             if ($search!=='') {
                 $term = normalize($search);
                 $posts = array_filter($posts,fn(array $item): bool => str_contains(normalize($item['title']),$term));
