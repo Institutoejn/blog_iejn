@@ -46,6 +46,7 @@ try {
  if ($path==='/api/posts' || $path==='/api/posts/') {
   if ($method!=='POST') {header('Allow: POST');json_response(['error'=>'Método não permitido.'],405);}save_post();
  }
+ if (preg_match('~^/og/([a-z0-9-]{1,190})\.jpg$~D',$path,$m)) {if($method==='POST'){http_response_code(405);exit;}serve_og_image($m[1]);}
  if (preg_match('~^/media/([^/]+)$~D',$path,$m)) {if($method==='POST'){http_response_code(405);exit;}serve_media($m[1]);}
  if (in_array($path,['/entrar/','/entrar'],true)) {echo login_page();exit;}
  if (in_array($path,['/sair/','/sair'],true)) {

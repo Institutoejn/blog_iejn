@@ -205,3 +205,47 @@ function serve_media(string $key): never {
  $file=fopen($path,'rb');fseek($file,$start);$remaining=$end-$start+1;
  while ($remaining>0 && !feof($file)) {$chunk=fread($file,min(65536,$remaining));if($chunk===false || $chunk==='')break;echo $chunk;$remaining-=strlen($chunk);}fclose($file);exit;
 }
+// Imagem de prévia (Open Graph) para WhatsApp, LinkedIn e Facebook: 1200 × 630 px, JPEG leve,
+// recortada com foco um pouco acima do centro. Gerada uma vez e guardada em uploads/og/.
+// Se o servidor não conseguir gerar (GD ausente, formato sem suporte, memória), redireciona para a capa original.
+function og_source_path(string $image): ?string {
+ if (preg_match('~^/media/([a-f0-9]{32}\.(?:jpg|png|webp|gif))$~D',$image,$m)) $path=__DIR__.'/uploads/'.$m[1];
+ elseif (preg_match('~^/assets/([A-Za-z0-9._-]+\.(?:jpe?g|png|webp|gif))$~Di',$image,$m)) $path=dirname(__DIR__).'/assets/'.$m[1];
+ else return null;
+ return is_file($path) ? $path : null;
+}
+function og_image_url(array $p): string {
+ if (!og_source_path((string)$p['image'])) return str_starts_with((string)$p['image'],'/') ? blog_canonical($p['image']) : (string)$p['image'];
+ return blog_canonical('og/'.$p['slug'].'.jpg').'?v='.substr(hash('sha256',(string)$p['image']),0,10);
+}
+function og_render(string $source,string $target): bool {
+ if (!function_exists('imagecreatetruecolor')) return false;
+ $info=@getimagesize($source);if(!$info || $info[0]<1 || $info[1]<1 || $info[0]*$info[1]>40000000) return false;
+ @ini_set('memory_limit','256M');
+ $src=match($info[2]){IMAGETYPE_JPEG=>@imagecreatefromjpeg($source),IMAGETYPE_PNG=>@imagecreatefrompng($source),IMAGETYPE_WEBP=>function_exists('imagecreatefromwebp')?@imagecreatefromwebp($source):false,IMAGETYPE_GIF=>@imagecreatefromgif($source),default=>false};
+ if (!$src) return false;
+ [$w,$h]=[1200,630];[$sw,$sh]=[$info[0],$info[1]];
+ $ratio=max($w/$sw,$h/$sh);$cw=(int)round($w/$ratio);$ch=(int)round($h/$ratio);
+ $sx=(int)round(($sw-$cw)/2);$sy=(int)round(max(0,min($sh-$ch,($sh-$ch)*.4)));
+ $dst=imagecreatetruecolor($w,$h);imagefill($dst,0,0,imagecolorallocate($dst,6,26,23));
+ $ok=imagecopyresampled($dst,$src,0,0,$sx,$sy,$w,$h,$cw,$ch);imagedestroy($src);
+ if (!$ok) {imagedestroy($dst);return false;}
+ if (!is_dir(dirname($target))) @mkdir(dirname($target),0750,true);
+ $tmp=$target.'.'.bin2hex(random_bytes(4)).'.tmp';imageinterlace($dst,true);
+ $ok=imagejpeg($dst,$tmp,82);imagedestroy($dst);
+ if (!$ok || !@rename($tmp,$target)) {@unlink($tmp);return false;}
+ @chmod($target,0640);return true;
+}
+function serve_og_image(string $slug): never {
+ $q=db()->prepare('SELECT image FROM iejn_posts WHERE slug=? AND published_at<=UTC_TIMESTAMP(6) LIMIT 1');$q->execute([$slug]);$image=$q->fetchColumn();
+ if (!is_string($image)) {http_response_code(404);exit;}
+ $source=og_source_path($image);
+ if (!$source) {if(preg_match('~^https://~i',$image))redirect_external($image);http_response_code(404);exit;}
+ $target=__DIR__.'/uploads/og/'.hash('sha256',$slug.'|'.$image).'.jpg';
+ if (!is_file($target) && !og_render($source,$target)) {header('Cache-Control: public, max-age=3600');redirect(str_starts_with($image,'/')?$image:'/blog/',302);}
+ while (ob_get_level()>($GLOBALS['iejn_response_base'] ?? 0)) ob_end_clean();
+ header('Content-Type: image/jpeg');header('Cache-Control: public, max-age=604800');header('Content-Length: '.filesize($target));
+ if (($_SERVER['REQUEST_METHOD'] ?? '')!=='HEAD') readfile($target);
+ exit;
+}
+function redirect_external(string $url): never {header('Location: '.$url,true,302);exit;}
