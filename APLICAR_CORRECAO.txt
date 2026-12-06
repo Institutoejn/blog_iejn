@@ -1,0 +1,42 @@
+CORREÇÃO — BLOG IEJN EM DOIS ENDEREÇOS E FAVICON
+
+Este ZIP é uma atualização para a versão PHP/MySQL já instalada.
+Não é uma instalação completa.
+
+DESTINO
+Extraia o conteúdo deste ZIP diretamente em public_html/blog/.
+O index.php do ZIP deve substituir public_html/blog/index.php.
+Não crie uma pasta site/ nem outra pasta intermediária.
+
+SUBSTITUIÇÃO
+Faça uma cópia dos nove arquivos correspondentes antes de sobrescrever.
+Na extração, aceite substituir os arquivos de mesmo nome.
+Dentro de .private substitua SOMENTE bootstrap.php e views.php.
+Mantenha config.php, auth.php, schema.sql, data e uploads como estão.
+Não exclua nem substitua a pasta .private inteira.
+Não execute novamente a instalação e não altere o banco.
+
+Esta atualização não contém credenciais e não muda posts ou fotos existentes.
+As três imagens do símbolo também estão incluídas para garantir os favicons.
+
+O QUE MUDA
+- CSS, JavaScript, fontes, logos e fotos funcionam no subdomínio e em /blog/.
+- Links, login, formulário e API mantêm o prefixo correto no domínio principal.
+- Favicon institucional em PNG e ICO, com nova versão para atualização de cache.
+- A URL principal dos metadados permanece sendo o subdomínio do config.php.
+
+APÓS EXTRAIR
+1. Abra https://escolajovensdenegocios.com/blog/ e pressione Ctrl+F5.
+2. Abra https://blog.escolajovensdenegocios.com/ e pressione Ctrl+F5.
+3. Abra um artigo e a criação nas duas URLs.
+4. Confira que o favicon.ico abre nestes endereços:
+   https://escolajovensdenegocios.com/blog/favicon.ico?v=2
+   https://blog.escolajovensdenegocios.com/favicon.ico?v=2
+5. Se o navegador mantiver o ícone antigo, feche as abas do blog e teste em uma janela anônima.
+
+VALIDAÇÃO
+Sintaxe PHP 8.2 e JavaScript verificada. Testes de renderização e requisições HTTP
+comprovam caminhos, login, criação, fotos e leitura nas duas modalidades.
+A integração foi testada em PHP WebAssembly com um adaptador SQLite isolado.
+O pacote entregue continua usando MySQL sem alterar a configuração existente.
+A atualização ainda precisa ser aplicada à sua Hostinger.

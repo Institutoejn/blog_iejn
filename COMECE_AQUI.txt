@@ -1,0 +1,28 @@
+BLOG IEJN — HOSTINGER
+
+O blog roda com PHP e MySQL na sua hospedagem.
+Não exige conta, API, login ou hospedagem do ChatGPT.
+
+1. Leia LEIA-ME.md antes de substituir arquivos.
+2. Faça backup da pasta atual do blog.
+3. Crie um banco MySQL e usuário para este blog na Hostinger.
+4. Envie o CONTEÚDO de site/ para public_html/blog,
+   incluindo .htaccess, .user.ini e a pasta .private.
+5. Copie .private/config.example.php como .private/config.php.
+6. Preencha banco, usuário, senha e uma chave aleatória de instalação.
+7. Remova o CNAME blog que aponta a custom-domains.chatgpt.site.
+8. Aponte um registro A blog ao IP da sua hospedagem na Hostinger.
+9. Confira SSL e abra https://blog.escolajovensdenegocios.com/instalar/
+10. Cadastre seu e-mail e sua senha. Os dez artigos serão importados.
+
+Depois:
+Blog: https://blog.escolajovensdenegocios.com/
+Criar: https://blog.escolajovensdenegocios.com/blog/criar/
+Login: https://blog.escolajovensdenegocios.com/entrar/
+
+Configurar somente o DNS ou enviar somente o ZIP não conclui a instalação.
+Mantenha banco, uploads e config.php nos seus backups.
+Não envie config.php preenchido ao GitHub.
+
+O pacote não foi instalado na sua conta Hostinger nesta entrega.
+As instruções detalhadas e as limitações de validação estão em LEIA-ME.md.

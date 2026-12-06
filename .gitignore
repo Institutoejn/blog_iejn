@@ -1,0 +1,11 @@
+site/.private/config.php
+site/.private/uploads/*
+!site/.private/uploads/.gitkeep
+*.log
+/.private/readers-config.php
+/.private/readers-secrets.php
+/.private/config.php
+/.private/uploads/*
+!/.private/uploads/.gitkeep
+/.private/readers-smtp.secret.txt
+/.private/readers-brevo.secret.txt

@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS iejn_categories (
+ slug VARCHAR(64) NOT NULL PRIMARY KEY,
+ label VARCHAR(80) NOT NULL,
+ description VARCHAR(200) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,0 +1,6 @@
+Design administrativo do Blog IEJN
+
+Aplique sobre a versão Design, Filtros e SEO, que já inclui as rotas de gestão.
+Extraia em public_html/blog/ e substitua apenas os quatro arquivos listados no ZIP. Mescle a pasta .private e preserve config.php, dados e uploads.
+Depois, confira /blog/criar/, /blog/entrar/ e /blog/gerenciar/ (no subdomínio, o login fica em /entrar/).
+Nenhuma migração de banco é necessária para este pacote.

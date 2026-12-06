@@ -1,0 +1,11 @@
+Options -Indexes
+DirectoryIndex index.php
+RewriteEngine On
+RewriteRule ^(?:\.private|tests|scripts)(?:/|$) - [F,L,NC]
+RewriteRule (^|/)\. - [F,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L,QSA]
+<FilesMatch "(?i)\.(sql|log|ini|env|bak|json|md)$">
+  Require all denied
+</FilesMatch>
