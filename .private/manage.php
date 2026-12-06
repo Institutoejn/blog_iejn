@@ -93,13 +93,13 @@ function manage_blog(string $method): never {
     ?>
 <main class="management" id="content"><div class="shell">
     <div class="admin-toolbar"><a class="back-link" href="/blog/">← Voltar para o blog</a><?=admin_navigation('gerenciar')?></div>
-    <header class="create-heading"><h1>Gerenciar blog</h1></header>
+    <header class="create-heading admin-heading"><p class="admin-kicker"><span class="badge">Administração</span></p><h1>Gerenciar blog</h1><p>Edite, exclua e organize as publicações e as categorias.</p></header>
     <?php if ($notice): ?><p class="management-notice" role="status"><?=e($notice)?></p><?php endif ?>
     <?php if ($error): ?><p role="alert" class="management-error"><?=e($error)?></p><?php endif ?>
     <?php if ($editing): ?>
         <?php render_post_editor($post,$method==='POST'); ?>
     <?php elseif ($post && isset($_GET['excluir'])): ?>
-        <section class="management-panel">
+        <section class="management-panel management-delete">
             <h2>Excluir publicação?</h2>
             <p>Você vai remover permanentemente <strong><?=e($post['title'])?></strong> das duas páginas do blog.</p>
             <form method="post" action="<?=MANAGE_URL?>">
@@ -118,10 +118,10 @@ function manage_blog(string $method): never {
                 <input type="hidden" name="action" value="category">
                 <label>Nome <input name="label" required maxlength="80" placeholder="Ex.: Projetos sociais"></label>
                 <label>Descrição (opcional) <input name="description" maxlength="200"></label>
-                <button class="donate" type="submit">Criar categoria</button>
+                <button class="btn btn--escuro" type="submit">Criar categoria</button>
             </form>
             <ul class="management-tags" aria-label="Categorias cadastradas"><?php foreach (categories() as $category): ?>
-                <li><?=e($category['label'])?></li>
+                <li class="badge"><?=e($category['label'])?></li>
             <?php endforeach ?></ul>
         </section>
         <section>
@@ -129,7 +129,7 @@ function manage_blog(string $method): never {
                 <h2>Publicações</h2>
                 <form class="management-search" method="get" action="<?=MANAGE_URL?>" role="search">
                     <label class="sr-only" for="management-query">Buscar publicação pelo título</label>
-                    <input type="search" id="management-query" name="q" value="<?=e($search)?>" placeholder="Buscar pelo título" maxlength="120">
+                    <input type="search" id="management-query" class="campo" name="q" value="<?=e($search)?>" placeholder="Buscar pelo título" maxlength="120">
                     <button class="management-button" type="submit">Buscar</button>
                     <?php if ($search!==''): ?><a class="management-button" href="<?=MANAGE_URL?>">Limpar</a><?php endif ?>
                 </form>
@@ -141,27 +141,36 @@ function manage_blog(string $method): never {
                 $posts = array_filter($posts,fn(array $item): bool => str_contains(normalize($item['title']),$term));
             }
             ?>
-            <?php if (!$posts): ?><p>Nenhuma publicação encontrada.</p><?php endif ?>
-            <div class="blog-grid">
-                <?php foreach ($posts as $post): ?>
-                    <article class="management-panel management-card">
-                        <img src="<?=e($post['image'])?>" alt="" loading="lazy">
-                        <p class="management-tag"><?=e(categories()[category($post)]['label'])?></p>
-                        <h3><?=e($post['title'])?></h3>
-                        <div class="management-actions">
-                            <a href="/<?=e($post['slug'])?>/">Ver post</a>
-                            <a href="<?=MANAGE_URL?>?editar=<?=rawurlencode($post['id'])?>">Editar</a>
-                            <a class="management-remove" href="<?=MANAGE_URL?>?excluir=<?=rawurlencode($post['id'])?>">Excluir</a>
-                        </div>
-                    </article>
-                <?php endforeach ?>
+            <?php if (!$posts): ?><p class="empty-state">Nenhuma publicação encontrada.</p><?php else: ?>
+            <p class="table-count"><?=count($posts)?> <?=count($posts)===1?'publicação':'publicações'?></p>
+            <div class="table-wrap">
+                <table class="table table--posts">
+                    <caption class="sr-only">Publicações do blog</caption>
+                    <thead><tr><th scope="col">Capa</th><th scope="col">Título</th><th scope="col">Categoria</th><th scope="col">Publicação</th><th scope="col">Ações</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($posts as $post): ?>
+                        <tr>
+                            <td class="table-thumb-cell"><img class="table-thumb" src="<?=e($post['image'])?>" alt="" width="96" height="64" loading="lazy"></td>
+                            <td data-label="Título"><strong class="table-title"><?=e($post['title'])?></strong></td>
+                            <td data-label="Categoria"><span class="badge"><?=e(categories()[category($post)]['label'])?></span></td>
+                            <td data-label="Publicação"><time datetime="<?=e($post['date'])?>"><?=implode('/',array_reverse(explode('-',$post['date'])))?></time></td>
+                            <td data-label="Ações"><div class="table-actions">
+                                <a class="btn btn--pequeno btn--secundario" href="/<?=e($post['slug'])?>/" aria-label="Ver post: <?=e($post['title'])?>">Ver post</a>
+                                <a class="btn btn--pequeno btn--escuro" href="<?=MANAGE_URL?>?editar=<?=rawurlencode($post['id'])?>" aria-label="Editar: <?=e($post['title'])?>">Editar</a>
+                                <a class="btn btn--pequeno btn--perigo-contorno management-remove" href="<?=MANAGE_URL?>?excluir=<?=rawurlencode($post['id'])?>" aria-label="Excluir: <?=e($post['title'])?>">Excluir</a>
+                            </div></td>
+                        </tr>
+                    <?php endforeach ?>
+                    </tbody>
+                </table>
             </div>
+            <?php endif ?>
         </section>
     <?php endif ?>
     <?=admin_logout()?>
 </div></main>
     <?php
-    echo document('Gerenciar blog',ob_get_clean(),'','', '<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/create.css?v=6"><link rel="stylesheet" href="/admin.css?v=1"><link rel="stylesheet" href="/management.css?v=3"><link rel="stylesheet" href="/blocks.css?v=3">'.editorial_scripts((bool)$editing).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=3" defer></script>');
+    echo document('Gerenciar blog',ob_get_clean(),'','', '<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=2">'.editorial_scripts((bool)$editing).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=3" defer></script>');
     exit;
 }
 

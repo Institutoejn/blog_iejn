@@ -26,7 +26,7 @@ try {
  if ($path==='/instalar/' || $path==='/instalar') {
   echo install_page();exit;
  }
- if (!installed()) {if(request_wants_json())json_response(['error'=>'O blog está em configuração.','code'=>'NOT_INSTALLED'],503);http_response_code(503);header('Retry-After: 3600');echo document('Blog em preparação','<main class="shell create-main"><h1>Nosso blog está em preparação</h1><p>Voltaremos em breve com novas histórias.</p></main>');exit;}
+ if (!installed()) {if(request_wants_json())json_response(['error'=>'O blog está em configuração.','code'=>'NOT_INSTALLED'],503);http_response_code(503);header('Retry-After: 3600');echo document('Blog em preparação','<main id="content" class="status-page"><div class="shell"><span class="badge">Em breve</span><h1>Nosso blog está em <span class="destaque-manuscrito">preparação</span></h1><p>Voltaremos em breve com novas histórias.</p></div></main>');exit;}
  if ($path==='/sitemap.xml' || $path==='/blog/sitemap.xml') {
   if ($method==='POST') {header('Allow: GET, HEAD');if(request_wants_json())json_response(['error'=>'O endereço de salvamento não corresponde a uma rota válida do blog. Confira os arquivos da atualização.','code'=>'INVALID_SAVE_ROUTE'],405);http_response_code(405);exit;}
   $urls=[blog_canonical()];
@@ -59,7 +59,7 @@ try {
  if (str_starts_with($slug,'blog/')) $slug=substr($slug,5);
  foreach($posts as $post) if($post['slug']===$slug) {if($path!=='/'.$slug.'/')redirect('/'.$slug.'/',301);echo article($post,$posts);exit;}
  if(request_wants_json())json_response(['error'=>'Esta rota não existe nesta versão do blog. Confira se todos os arquivos da atualização foram copiados.','code'=>'ROUTE_NOT_FOUND'],404);
- http_response_code(404);echo document('Página não encontrada','<main class="shell create-main"><h1>Página não encontrada</h1><p>O endereço pode ter mudado.</p><a class="donate" href="/blog/">VOLTAR AO BLOG</a></main>');
+ http_response_code(404);echo document('Página não encontrada','<main id="content" class="status-page"><div class="shell"><span class="badge">Erro 404</span><h1>Página não <span class="destaque-manuscrito">encontrada</span></h1><p>O endereço pode ter mudado ou a publicação saiu do ar. Que tal voltar para o blog e descobrir outras histórias?</p><a class="btn btn--destaque" href="/blog/">Voltar ao blog</a></div></main>');
 } catch(Throwable $ex) {
  if(function_exists('transport_error') && function_exists('document'))transport_error($ex);
  error_log('IEJN Blog bootstrap ['.get_class($ex).'] '.$ex->getMessage());

@@ -82,7 +82,7 @@ function r_admin(string $method): void {
     }
     ob_start(); ?>
 <main id="content" class="r-admin"><div class="shell"><div class="admin-toolbar"><a class="back-link" href="/blog/">← Voltar para o blog</a><?=admin_navigation('gerenciar/leitores')?></div>
-<header class="r-admin-heading"><p class="r-kicker">BLOG EJN · ADMINISTRAÇÃO</p><h1>Leitores e distribuição</h1><p>Uma publicação informa. A distribuição começa com autorização.</p></header>
+<header class="r-admin-heading admin-heading"><p class="admin-kicker"><span class="badge">Administração</span></p><h1>Leitores e distribuição</h1><p>Uma publicação informa. A distribuição começa com autorização.</p></header>
 <?php if($error): ?><p class="r-notice r-error" role="alert"><?=e($error)?></p><?php endif ?>
 <?php if($notice): ?><p class="r-notice" role="status"><?=e($notice)?></p><?php endif ?>
 <?php if(!r_installed()): ?>
@@ -127,7 +127,7 @@ function r_admin(string $method): void {
 <p class="r-notice">Cron CLI necessário. Nenhum processamento em massa ocorre ao salvar uma matéria ou abrir uma página. Configure a rotina somente no ambiente aprovado.</p></section>
 <section class="r-admin-section"><h2>Auditoria recente</h2><div class="r-table-wrap"><table><thead><tr><th>Data UTC</th><th>Responsável</th><th>Evento</th><th>Referência / detalhe</th></tr></thead><tbody><?php foreach($audits as $a): ?><tr><td><?=e($a['created_at'])?></td><td><?=e($a['actor'])?></td><td><?=e($a['event'])?></td><td><?=e($a['subject'])?><br><small><?=e($a['detail'])?></small></td></tr><?php endforeach ?></tbody></table></div></section>
 <?php endif ?><?=admin_logout()?></div></main>
-<?php echo document('Leitores e distribuição',ob_get_clean(),'Administração dos leitores e distribuição do BLOG EJN.',blog_canonical('gerenciar/leitores/'),'<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=1"><link rel="stylesheet" href="/management.css?v=3">');
+<?php echo document('Leitores e distribuição',ob_get_clean(),'Administração dos leitores e distribuição do BLOG EJN.',blog_canonical('gerenciar/leitores/'),'<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=2">');
 }
 function r_routes_fields(array $selected,string $prefix): string {
     $labels=['email_each'=>'E-mail: a cada matéria aprovada','email_daily'=>'E-mail: resumo diário'];$html='<fieldset class="r-choices"><legend>Canais e frequências</legend>';

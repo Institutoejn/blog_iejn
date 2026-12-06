@@ -1,0 +1,102 @@
+/* =====================================================================
+   BLOG EJN — TOKENS DE DESIGN (identidade PodJovens "Conte sua História")
+   Arquivo central: cores, fontes, tamanhos, espaçamentos, raios e sombras.
+   Mude aqui e todas as páginas (públicas e administração) acompanham.
+   Documentação: DESIGN-SYSTEM-BLOG.md
+   ===================================================================== */
+
+/* Fontes locais, só os pesos usados, com font-display: swap.
+   Poppins (OFL) · Yellowtail (Apache 2.0) · Reaktif (cabeçalho e rodapé institucionais). */
+@font-face{font-family:Poppins;src:url('assets/Poppins-Regular.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:Poppins;src:url('assets/Poppins-SemiBold.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:Poppins;src:url('assets/Poppins-ExtraBold.woff2') format('woff2');font-weight:800;font-style:normal;font-display:swap}
+@font-face{font-family:Yellowtail;src:url('assets/Yellowtail-Regular.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:Reaktif;src:url('assets/Reaktif-ExtraBold.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
+
+:root{
+  /* ---------- Paleta base (extraída da arte) ---------- */
+  --c-verde-noite:#061A17;   /* fundo escuro de base, caixa do título, arco */
+  --c-verde-950:#0B2621;     /* texto principal, botões escuros */
+  --c-verde-800:#123A32;     /* superfícies sobre fundo escuro */
+  --c-verde-700:#1E4A40;     /* hover de botões escuros */
+  --c-verde-100:#E4EDE9;     /* realces suaves */
+  --c-amarelo:#FDD31F;       /* faixas atrás de títulos, marcadores, destaque */
+  --c-amarelo-600:#F2C200;   /* hover do amarelo */
+  --c-laranja-300:#F5A524;   /* meio do degradê */
+  --c-laranja-500:#E8891A;   /* fim do degradê, arco */
+  --c-branco:#FFFFFF;
+  --c-papel:#F6F7F3;         /* superfície clara (seções, painéis) */
+  --c-cinza-900:#3A4A46;     /* texto corrido */
+  --c-cinza-700:#56665F;     /* texto secundário (legendas, datas) */
+  --c-cinza-500:#7D8C87;     /* borda de campo (3:1 sobre branco) */
+  --c-cinza-200:#D7E0DC;     /* bordas e divisórias */
+  --c-cinza-100:#ECF0EE;     /* fundo de linha zebrada, chips */
+  --c-claro-sobre-escuro:#B8C7C1; /* texto secundário sobre verde-noite */
+
+  /* ---------- Papéis ---------- */
+  --cor-primaria:var(--c-verde-950);
+  --cor-primaria-hover:var(--c-verde-700);
+  --cor-destaque:var(--c-amarelo);
+  --cor-destaque-hover:var(--c-amarelo-600);
+  --cor-fundo:var(--c-branco);
+  --cor-fundo-escuro:var(--c-verde-noite);
+  --cor-superficie:var(--c-papel);
+  --cor-superficie-elevada:var(--c-branco);
+  --cor-texto:var(--c-verde-950);
+  --cor-texto-corpo:var(--c-cinza-900);
+  --cor-texto-suave:var(--c-cinza-700);
+  --cor-texto-invertido:var(--c-branco);
+  --cor-texto-invertido-suave:var(--c-claro-sobre-escuro);
+  --cor-texto-sobre-destaque:var(--c-verde-noite);
+  --cor-borda:var(--c-cinza-200);
+  --cor-borda-campo:var(--c-cinza-500);
+  --cor-foco:var(--c-verde-950);
+  --cor-foco-escuro:var(--c-amarelo);
+
+  --cor-sucesso:#1B6E45;  --cor-sucesso-fundo:#E6F4EC;
+  --cor-erro:#B42318;     --cor-erro-fundo:#FDECEA; --cor-erro-hover:#8F1C13;
+  --cor-alerta:#6B4500;   --cor-alerta-fundo:#FFF5CC;
+  --cor-info:var(--c-verde-950); --cor-info-fundo:var(--c-verde-100);
+
+  --degrade-destaque:linear-gradient(100deg,var(--c-amarelo) 0%,var(--c-laranja-300) 55%,var(--c-laranja-500) 100%);
+
+  /* ---------- Tipografia ---------- */
+  --fonte-titulo:Poppins,"Segoe UI",system-ui,sans-serif;  /* 800, compacto */
+  --fonte-corpo:Poppins,"Segoe UI",system-ui,sans-serif;   /* 400 / 600 */
+  --fonte-manuscrita:Yellowtail,"Brush Script MT",cursive; /* só palavras de destaque */
+  --fonte-institucional:Reaktif,Poppins,sans-serif;        /* cabeçalho/rodapé do site principal */
+
+  --peso-regular:400; --peso-semi:600; --peso-titulo:800;
+  --tracking-titulo:-.045em; --tracking-faixa:-.01em; --tracking-caps:.08em;
+
+  /* Escala fluida (375 px → 1440 px) */
+  --fs-display:clamp(2.6rem,1.75rem + 3.7vw,4.75rem);
+  --fs-h1:clamp(2rem,1.55rem + 2vw,3.25rem);
+  --fs-h2:clamp(1.6rem,1.35rem + 1.1vw,2.25rem);
+  --fs-h3:clamp(1.25rem,1.15rem + .45vw,1.5rem);
+  --fs-h4:1.125rem; --fs-h5:1rem; --fs-h6:.875rem;
+  --fs-corpo:1rem; --fs-leitura:clamp(1.0625rem,1rem + .25vw,1.1875rem);
+  --fs-lead:clamp(1.125rem,1.05rem + .35vw,1.3125rem);
+  --fs-pequeno:.875rem; --fs-legenda:.8125rem; --fs-botao:.9375rem; --fs-faixa:.75rem;
+
+  --lh-display:1.02; --lh-titulo:1.12; --lh-subtitulo:1.3; --lh-corpo:1.65; --lh-leitura:1.78;
+  --largura-leitura:68ch;
+
+  /* ---------- Espaçamento (base 4 px) ---------- */
+  --esp-1:4px; --esp-2:8px; --esp-3:12px; --esp-4:16px; --esp-5:24px;
+  --esp-6:32px; --esp-7:48px; --esp-8:64px; --esp-9:96px;
+  --largura-max:1200px; --margem-lateral:clamp(20px,4vw,40px);
+
+  /* ---------- Raios, sombras, bordas, movimento ---------- */
+  --raio-0:0; --raio-1:4px; --raio-2:8px; --raio-3:16px; --raio-pill:999px;
+  --sombra-1:0 1px 2px rgba(6,26,23,.06),0 1px 1px rgba(6,26,23,.04);
+  --sombra-2:0 10px 28px rgba(6,26,23,.10);
+  --sombra-faixa:6px 6px 0 var(--c-amarelo);
+  --borda:1px solid var(--cor-borda);
+  --anel-foco:0 0 0 3px var(--c-amarelo);
+  --duracao:.2s; --curva:cubic-bezier(.2,.65,.25,1);
+
+  /* ---------- Texturas ---------- */
+  --textura-halftone:radial-gradient(rgba(253,211,31,.22) 1.1px,transparent 1.7px);
+  --textura-halftone-tam:11px 11px;
+}

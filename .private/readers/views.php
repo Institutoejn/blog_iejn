@@ -6,10 +6,11 @@ function readers_signup(bool $compact=false): string {
     try{$available=r_public_ready();if($available)foreach(array_keys($live) as $ch)$live[$ch]=r_channel_live($ch);}catch(Throwable){/* O feed continua acessível se o módulo estiver em configuração. */}
     $id=$compact?'article':'hero';ob_start(); ?>
 <section class="r-signup <?=$compact?'r-signup-compact':'r-signup-hero shell'?>" aria-labelledby="r-title-<?=$id?>">
- <div class="r-signup-copy"><p class="r-kicker"><span class="r-dot" aria-hidden="true"></span> BLOG EJN <span class="r-kicker-rule" aria-hidden="true"></span> CONHECIMENTO QUE MOVE</p>
- <h<?=$compact?'2':'1'?> id="r-title-<?=$id?>"><?=$compact?'Seu próximo passo começa com uma boa leitura.':'O futuro começa com o que você sabe hoje.'?></h<?=$compact?'2':'1'?>>
- <p class="r-description"><?=$compact?'Leve novas ideias para o seu dia. Receba as próximas matérias do BLOG EJN no seu e-mail.':'Empreendedorismo, tecnologia, oportunidades e histórias reais. Receba as novas matérias do BLOG EJN gratuitamente, por e-mail.'?></p>
- <?php if(!$compact): ?><div class="r-topic-line" aria-label="Temas do blog"><span>Ideias</span><span aria-hidden="true">✳</span><span>Oportunidades</span><span aria-hidden="true">✳</span><span>Histórias reais</span></div><?php endif ?>
+ <div class="r-signup-copy"><p class="r-kicker"><span class="badge"><?=$compact?'Newsletter':'Blog EJN'?></span><?=$compact?'':' <span class="r-kicker-text">O futuro começa com o que você sabe hoje</span>'?></p>
+ <?php if($compact): ?><h2 id="r-title-<?=$id?>">Seu próximo passo começa com uma boa <span class="destaque-manuscrito">leitura</span></h2>
+ <?php else: ?><h1 id="r-title-<?=$id?>">Conhecimento que <span class="destaque-manuscrito">move</span></h1><?php endif ?>
+ <p class="r-description"><?=$compact?'Leve novas ideias para o seu dia. Receba as próximas matérias do Blog EJN no seu e-mail.':'Empreendedorismo, tecnologia, oportunidades e histórias reais de jovens que decidiram fazer acontecer. Receba as novas matérias do Blog EJN de graça, por e-mail.'?></p>
+ <?php if(!$compact): ?><ul class="r-topic-line lista-marcador" aria-label="Temas do blog"><li>Ideias</li><li>Oportunidades</li><li>Histórias reais</li><li>PodJovens</li></ul><p class="r-hero-actions"><a class="btn btn--destaque" href="#publicacoes">Explorar publicações <?=ARROW?></a></p><?php endif ?>
  </div>
  <div class="r-form-panel"><p class="r-form-heading">Uma leitura. Novas possibilidades.</p>
  <?php if(!$available): ?><p class="r-notice">As inscrições estão em preparação. Enquanto isso, explore as matérias abaixo.</p><?php elseif(!$live['email']): ?><p class="r-notice">Estamos preparando os envios por e-mail. Você pode entrar na lista de interesse e confirmar seu endereço quando o serviço estiver disponível.</p><?php endif ?>
