@@ -14,4 +14,8 @@ return [
     // Gere com: php -r "echo bin2hex(random_bytes(24));"
     'installation_key' => 'TROQUE_POR_UMA_CHAVE_ALEATORIA_DE_32_CARACTERES',
     'force_https' => true,
+    // Chave da ponte com o EJN Hub (mínimo 32 caracteres). A mesma chave vai na variável
+    // BLOG_HUB_TOKEN do projeto ejnhub na Vercel. Sem ela, /api/hub/* responde 503.
+    // Gere com: php -r "echo bin2hex(random_bytes(32));"
+    'hub_api_token' => '',
 ];

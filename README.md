@@ -29,7 +29,13 @@ Quem se inscreve no formulário do blog confirma o e-mail (duplo opt-in) e passa
 
 Para funcionar no servidor são necessários: `.private/readers-config.php` (modelo em `.private/readers/hostinger-config.example.php`), a senha da caixa em `.private/readers-smtp.secret.txt`, o módulo instalado em `/blog/gerenciar/leitores/` e um Cron Job a cada 5 minutos rodando `php .private/readers/worker.php` (mais um diário com `--maintenance`). A tela de Leitores mostra a lista do que está pronto e do que falta.
 
+## Integração com o EJN Hub
+
+O módulo Blog do EJN Hub lê indicadores e publica posts por uma ponte protegida por chave. Detalhes, rotas, métricas e instalação em [docs/HUB.md](docs/HUB.md).
+
 ## Histórico de mudanças
+
+- **Ponte com o EJN Hub e medição de audiência** (em revisão): rotas `/api/hub/stats`, `/api/hub/subscribers` e `/api/hub/posts` com a chave `hub_api_token`; contagem própria de visualizações, visitantes únicos diários e "online agora" sem cookies; posts agendados (data futura) ficam fora da listagem, do sitemap e do envio por e-mail até a hora marcada.
 
 - **Ajustes de UX/UI, parte 1** (em revisão): botão "Fechar" do modal da política sem o "×", busca "Encontre uma publicação" com campos e botão na mesma altura e rótulos visíveis, layout mais largo (`--largura-max` 1400 px) com texto do post em 760 px. Auditoria e plano em `docs/ux/`.
 - **Envio automático de novos posts por e-mail** (em revisão): e-mails no visual PodJovens com logo em PNG, lista de situação na tela de Leitores (configuração, senha, limites, DNS, cron), espera de 10 minutos e envio da versão atual quando o post é ajustado logo depois de publicado, link de cancelar válido por 2 anos.
