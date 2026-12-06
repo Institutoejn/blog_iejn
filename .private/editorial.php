@@ -87,7 +87,7 @@ function editorial_post_data(array $p): array {
  return ['id'=>(string)($p['id'] ?? ''),'title'=>$p['title'],'description'=>summary($p),'category'=>categories()[category($p)]['label'],'image'=>public_path($p['image']),'url'=>blog_canonical($p['slug'].'/'),'slug'=>$p['slug']];
 }
 function editorial_scripts(bool $admin=false): string {
- $base='<link rel="stylesheet" href="/experience.css?v=1"><script src="/share-cards.js?v=2" defer></script><script src="/experience.js?v=1" defer></script>';
+ $base='<script src="/share-cards.js?v=2" defer></script><script src="/experience.js?v=1" defer></script>';
  if($admin)$base.='<script src="/save-transport.js?v=1" defer></script><script src="/assets/editor-vendor.js?v=1" defer></script><script src="/rich-editor.js?v=1" defer></script><script src="/authoring.js?v=3" defer></script>';
  return $base;
 }

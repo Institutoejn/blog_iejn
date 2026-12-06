@@ -18,3 +18,12 @@ Também ficam fora do Git, só no servidor:
 ## Publicação
 
 Ainda não há deploy automático. Ao publicar no servidor, nunca substitua a pasta `.private` inteira: preserve `config.php`, `readers-*`, `data/` e `uploads/`.
+
+## Visual
+
+A identidade visual (paleta, fontes, componentes e regras de uso) está em [DESIGN-SYSTEM-BLOG.md](DESIGN-SYSTEM-BLOG.md). Todas as cores, fontes e medidas ficam em `tokens.css`; as páginas usam `blog.css` e a administração também `admin.css`. Ao mudar uma dessas folhas, aumente o `?v=` correspondente em `.private/views.php`, `.private/manage.php` ou `.private/readers/admin.php`.
+
+## Histórico de mudanças
+
+- **Redesign com a identidade PodJovens** (em revisão): nova paleta verde-noite e amarelo, Poppins + Yellowtail, tokens centrais, 8 folhas de estilo antigas substituídas por 3, tabela no Gerenciar, destaque do PodJovens e contraste AA em todas as telas.
+- **Layout da administração** (PR #1, mesclado em 06/12/2026): abas e área de conteúdo em largura total.
