@@ -41,6 +41,22 @@ function r_approve(string $postId,array $routes,string $schedule='',string $reas
         db()->commit();return $ids;
     }catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
 }
+/**
+ * Distribuição automática: a autorização vale para as futuras publicações, então um
+ * ajuste feito depois de publicar (erro de digitação, capa trocada) não deve travar o envio.
+ * Envia a versão atual da matéria, na mesma edição (os recibos impedem envio duplicado).
+ * Aprovações manuais continuam exigindo nova aprovação de correção.
+ */
+function r_campaign_items(array $campaign,array $items): ?array {
+    if(r_snapshot_valid($items))return $items;
+    if(!str_starts_with((string)($campaign['approved_by'] ?? ''),'system:automatic')||!$items)return null;
+    $fresh=[];
+    foreach($items as $item){
+        $p=r_current_post((string)$item['id']);if(!$p)return null;
+        $snapshot=r_post_snapshot($p);$snapshot['edition']=(int)($item['edition'] ?? 0);$fresh[]=$snapshot;
+    }
+    return $fresh;
+}
 function r_campaign_action(string $id,string $action): void {
     if(!in_array($action,['pause','resume','cancel'],true))throw new InvalidArgumentException('Ação inválida.');
     db()->beginTransaction();
@@ -62,7 +78,12 @@ function r_scan_future_posts(): void {
     foreach($rows as $row){
         if($automatic&&$row['published_at']>=$enabledAt){
             $routes=array_values(array_intersect(json_decode(r_setting('automatic_routes','[]'),true) ?: [],['email_each','email_daily']));
-            if($routes)r_approve($row['id'],$routes,'','Autorização automática para futuras publicações.',false,'system:automatic');
+            if($routes){
+                $ids=r_approve($row['id'],$routes,'','Autorização automática para futuras publicações.',false,'system:automatic');
+                // Margem para pequenos ajustes logo depois de publicar.
+                $grace=max(0,min(120,(int)(r_config()['automatic_delay_minutes'] ?? 10)));
+                foreach($ids as $id)r_query("UPDATE iejn_r_campaigns SET scheduled_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL $grace MINUTE) WHERE id=? AND approved_by='system:automatic' AND expanded=0",[$id]);
+            }
         }
         r_query('INSERT IGNORE INTO iejn_r_seen VALUES (?,?)',[$row['id'],r_now()]);
     }
@@ -77,7 +98,7 @@ function r_build_daily(): void {
         if(r_query('SELECT id FROM iejn_r_campaigns WHERE campaign_key=?',[$dayKey])->fetchColumn())continue;
         $children=r_query("SELECT * FROM iejn_r_campaigns WHERE kind='digest_item' AND channel=? AND state='approved' AND parent_id IS NULL AND scheduled_at<=UTC_TIMESTAMP() ORDER BY scheduled_at,id",[$channel])->fetchAll();
         $items=[];$valid=[];
-        foreach($children as $c){$snapshot=json_decode($c['snapshot'],true,32,JSON_THROW_ON_ERROR);if(!r_snapshot_valid($snapshot)){r_query("UPDATE iejn_r_campaigns SET state='stale' WHERE id=?",[$c['id']]);continue;}$items=array_merge($items,$snapshot);$valid[]=$c['id'];}
+        foreach($children as $c){$snapshot=r_campaign_items($c,json_decode($c['snapshot'],true,32,JSON_THROW_ON_ERROR));if($snapshot===null){r_query("UPDATE iejn_r_campaigns SET state='stale' WHERE id=?",[$c['id']]);continue;}$items=array_merge($items,$snapshot);$valid[]=$c['id'];}
         if(!$items)continue;
         $id=r_id();db()->beginTransaction();
         try {
@@ -89,12 +110,13 @@ function r_build_daily(): void {
 }
 function r_expand_campaign(array $c,int $batch=100): void {
     if(!r_channel_live($c['channel']))return;
-    $items=json_decode($c['snapshot'],true,64,JSON_THROW_ON_ERROR);
-    if(!r_snapshot_valid($items)){
+    $items=r_campaign_items($c,json_decode($c['snapshot'],true,64,JSON_THROW_ON_ERROR));
+    if($items===null){
         r_query("UPDATE iejn_r_campaigns SET state='stale' WHERE id=?",[$c['id']]);
         r_query("UPDATE iejn_r_queue SET state='cancelled',payload='',failure_code='publication_changed',updated_at=? WHERE campaign_id=? AND state='pending'",[r_now(),$c['id']]);
         r_audit('publication_changed',$c['id'],'Distribuição interrompida; exige aprovação de correção.');return;
     }
+    if($c['snapshot']!==json_encode($items,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE))r_query('UPDATE iejn_r_campaigns SET snapshot=? WHERE id=?',[json_encode($items,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$c['id']]);
     $frequency=$c['kind']==='each'?'each':'daily';
     $subscribers=r_query("SELECT * FROM iejn_r_subscribers WHERE channel=? AND state='active' AND frequency=? AND confirmed_at<=? AND id>? ORDER BY id LIMIT ".max(1,min(100,$batch)),[$c['channel'],$frequency,$c['recipient_cutoff'],$c['cursor_id']])->fetchAll();
     foreach($subscribers as $s){
@@ -130,6 +152,7 @@ function r_worker(int $max=30): array {
         foreach($campaigns as $c)r_expand_campaign($c);
         $jobs=r_query("SELECT id FROM iejn_r_queue WHERE state='pending' AND available_at<=UTC_TIMESTAMP() ORDER BY id LIMIT ".max(1,min(100,$max)))->fetchAll();
         foreach($jobs as $row){$state=r_process_job((int)$row['id']);$counts['processed']++;if(isset($counts[$state]))$counts[$state]++;}
+        r_set('worker_last_run',r_now());
         r_query("UPDATE iejn_r_campaigns c SET state='completed' WHERE c.state='approved' AND c.expanded=1 AND c.kind IN ('each','digest') AND NOT EXISTS (SELECT 1 FROM iejn_r_queue q WHERE q.campaign_id=c.id AND q.state IN ('pending','sending'))");
         return $counts;
     }finally{r_query('SELECT RELEASE_LOCK(?)',[$lock]);}
@@ -154,7 +177,9 @@ function r_process_job(int $id): string {
             if($job['campaign_id']){
                 $campaign=r_query('SELECT * FROM iejn_r_campaigns WHERE id=? FOR UPDATE',[$job['campaign_id']])->fetch();
                 if($campaign&&$campaign['state']==='paused'){db()->rollBack();return 'skipped';}
-                $eligible=$eligible&&$campaign&&in_array($campaign['state'],['approved','completed'],true)&&$s['frequency']===($payload['frequency'] ?? '')&&r_snapshot_valid($payload['items'] ?? []);
+                $freshItems=$campaign?r_campaign_items($campaign,$payload['items'] ?? []):null;
+                if($freshItems!==null)$payload['items']=$freshItems;
+                $eligible=$eligible&&$campaign&&in_array($campaign['state'],['approved','completed'],true)&&$s['frequency']===($payload['frequency'] ?? '')&&$freshItems!==null;
             }
         }
         if(!$eligible){r_query("UPDATE iejn_r_queue SET state='cancelled',payload='',failure_code='ineligible',updated_at=? WHERE id=?",[r_now(),$id]);db()->commit();return 'skipped';}
@@ -184,7 +209,7 @@ function r_process_job(int $id): string {
         }}
         if($campaign){$freshCampaign=r_query('SELECT * FROM iejn_r_campaigns WHERE id=? FOR UPDATE',[$campaign['id']])->fetch();
             foreach($items as $item)r_query('SELECT id FROM iejn_posts WHERE id=? FOR UPDATE',[$item['id']])->fetch();
-            if(!$freshCampaign||!in_array($freshCampaign['state'],['approved','completed'],true)||!r_snapshot_valid($items)){
+            if(!$freshCampaign||!in_array($freshCampaign['state'],['approved','completed'],true)||r_campaign_items($freshCampaign,$items)===null){
                 r_query("UPDATE iejn_r_queue SET state='cancelled',payload='',failure_code='publication_changed',updated_at=? WHERE id=?",[r_now(),$id]);db()->commit();return 'skipped';
             }
         }

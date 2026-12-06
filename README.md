@@ -23,7 +23,14 @@ Ainda não há deploy automático. Ao publicar no servidor, nunca substitua a pa
 
 A identidade visual (paleta, fontes, componentes e regras de uso) está em [DESIGN-SYSTEM-BLOG.md](DESIGN-SYSTEM-BLOG.md). Todas as cores, fontes e medidas ficam em `tokens.css`; as páginas usam `blog.css` e a administração também `admin.css`. Ao mudar uma dessas folhas, aumente o `?v=` correspondente em `.private/views.php`, `.private/manage.php` ou `.private/readers/admin.php`.
 
+## Envio de novos posts por e-mail
+
+Quem se inscreve no formulário do blog confirma o e-mail (duplo opt-in) e passa a receber cada post novo, alguns minutos depois da publicação (`automatic_delay_minutes`, padrão 10). O envio sai pela caixa contato@escolajovensdenegocios.com (SMTP da Hostinger), respeitando o limite diário configurado em `budget_24h`; o que passar do limite continua no dia seguinte.
+
+Para funcionar no servidor são necessários: `.private/readers-config.php` (modelo em `.private/readers/hostinger-config.example.php`), a senha da caixa em `.private/readers-smtp.secret.txt`, o módulo instalado em `/blog/gerenciar/leitores/` e um Cron Job a cada 5 minutos rodando `php .private/readers/worker.php` (mais um diário com `--maintenance`). A tela de Leitores mostra a lista do que está pronto e do que falta.
+
 ## Histórico de mudanças
 
-- **Redesign com a identidade PodJovens** (em revisão): nova paleta verde-noite e amarelo, Poppins + Yellowtail, tokens centrais, 8 folhas de estilo antigas substituídas por 3, tabela no Gerenciar, destaque do PodJovens e contraste AA em todas as telas.
+- **Envio automático de novos posts por e-mail** (em revisão): e-mails no visual PodJovens com logo em PNG, lista de situação na tela de Leitores (configuração, senha, limites, DNS, cron), espera de 10 minutos e envio da versão atual quando o post é ajustado logo depois de publicado, link de cancelar válido por 2 anos.
+- **Redesign com a identidade PodJovens** (PR #2, mesclado em 06/12/2026): nova paleta verde-noite e amarelo, Poppins + Yellowtail, tokens centrais, 8 folhas de estilo antigas substituídas por 3, tabela no Gerenciar, destaque do PodJovens e contraste AA em todas as telas.
 - **Layout da administração** (PR #1, mesclado em 06/12/2026): abas e área de conteúdo em largura total.

@@ -170,7 +170,7 @@ function manage_blog(string $method): never {
     <?=admin_logout()?>
 </div></main>
     <?php
-    echo document('Gerenciar blog',ob_get_clean(),'','', '<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=2">'.editorial_scripts((bool)$editing).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=3" defer></script>');
+    echo document('Gerenciar blog',ob_get_clean(),'','', '<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=3">'.editorial_scripts((bool)$editing).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=3" defer></script>');
     exit;
 }
 

@@ -220,3 +220,15 @@ form .authoring-section-title{margin-top:var(--esp-6)}
   .rich-surface{padding:12px}
   .share-panel-actions>*{flex:1 1 45%}
 }
+
+/* Situação do envio automático por e-mail (Leitores) */
+.r-checklist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--esp-3)}
+.r-checklist li{display:flex;gap:var(--esp-3);align-items:flex-start;padding:var(--esp-3) var(--esp-4);border:var(--borda);border-radius:var(--raio-1);background:var(--c-branco);font-size:var(--fs-pequeno)}
+.r-checklist li.is-ok{background:var(--cor-sucesso-fundo);border-color:transparent}
+.r-checklist li.is-pending{background:var(--cor-alerta-fundo);border-color:transparent}
+.r-checklist strong{display:block;color:var(--cor-texto);font-weight:var(--peso-semi)}
+.r-checklist small{display:block;margin-top:2px;color:var(--cor-texto-corpo);font-size:var(--fs-legenda)}
+.r-check-icon{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-weight:var(--peso-titulo);font-size:.8125rem;color:var(--c-branco);background:var(--cor-sucesso)}
+.is-pending .r-check-icon{background:var(--cor-alerta)}
+.r-admin code{font-size:var(--fs-legenda);overflow-wrap:anywhere}
+@media (max-width:760px){.r-checklist{grid-template-columns:minmax(0,1fr)}}
