@@ -96,8 +96,8 @@ function editorial_endpoints(string $path,string $method): void {
   if($method!=='GET')json_response(['error'=>'Método não permitido.'],405);
   if(!admin())json_response(['error'=>'Entre novamente para buscar matérias.'],401);
   $term=is_string($_GET['q'] ?? null)?trim(mb_substr($_GET['q'],0,120)):'';$out=[];
-  if($term!==''){$query=db()->prepare('SELECT slug,title,category,published_at FROM iejn_posts WHERE title LIKE ? OR excerpt LIKE ? ORDER BY published_at DESC,id DESC LIMIT 20');$query->execute(['%'.$term.'%','%'.$term.'%']);}
-  else $query=db()->query('SELECT slug,title,category,published_at FROM iejn_posts ORDER BY published_at DESC,id DESC LIMIT 20');
+  if($term!==''){$query=db()->prepare('SELECT slug,title,category,published_at FROM iejn_posts WHERE (title LIKE ? OR excerpt LIKE ?) AND '.post_released_sql().' ORDER BY published_at DESC,id DESC LIMIT 20');$query->execute(['%'.$term.'%','%'.$term.'%']);}
+  else $query=db()->query('SELECT slug,title,category,published_at FROM iejn_posts WHERE '.post_released_sql().' ORDER BY published_at DESC,id DESC LIMIT 20');
   foreach($query->fetchAll() as $p){$date=(new DateTimeImmutable($p['published_at'],new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('Y-m-d');$out[]=['title'=>$p['title'],'category'=>categories()[category($p)]['label'],'date'=>$date,'url'=>blog_canonical($p['slug'].'/')];}
   json_response(['posts'=>$out]);
  }

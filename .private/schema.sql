@@ -14,7 +14,11 @@ CREATE TABLE IF NOT EXISTS iejn_posts (
  category VARCHAR(64) NOT NULL,
  published_at DATETIME(6) NOT NULL,
  submission_id VARCHAR(64) NOT NULL UNIQUE,
+ status VARCHAR(16) NOT NULL DEFAULT 'publicado',
+ notes TEXT NULL,
+ updated_at DATETIME(6) NULL,
  INDEX iejn_published (published_at),
+ INDEX iejn_status_date (status,published_at),
  INDEX iejn_category_date (category,published_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS iejn_login_attempts (

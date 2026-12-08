@@ -61,9 +61,11 @@
  const safeURL=url=>{try{const u=new URL(url);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}};
  function validate(){
   let error='';let total=Number(form.querySelector('[name=foto]')?.files?.[0]?.size||0);
-  if(!blocks.length)error='Adicione ao menos um bloco.';
+  // Em preparo (rascunho) o texto pode ficar incompleto; publicar exige conteúdo.
+  const preparing=form.IEJNPublishMode?.()==='preparo';
+  if(!blocks.length&&!preparing)error='Adicione ao menos um bloco.';
   for(const b of blocks){
-   if(['text','heading','quote'].includes(b.type)&&!b.text?.trim())error='Preencha ou remova os blocos de texto vazios.';
+   if(['text','heading','quote'].includes(b.type)&&!b.text?.trim()&&!preparing)error='Preencha ou remova os blocos de texto vazios.';
    if(b.type==='link'&&!safeURL(b.url))error='Informe um endereço completo com https:// no bloco de link.';
    if(b.type==='embed'){try{window.IEJNVideo.source(b.url);}catch(e){error=e.message;}}
    if(['image','video','audio'].includes(b.type)){

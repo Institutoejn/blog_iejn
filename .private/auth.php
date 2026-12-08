@@ -12,6 +12,11 @@ function login_limited(string $email): bool {
  if (random_int(1,20)===1) { $q=db()->prepare('DELETE FROM iejn_login_attempts WHERE window_start<?');$q->execute([$now-86400]); }
  return $blocked;
 }
+// Login certo zera a contagem: só erros seguidos bloqueiam (antes, entrar 6 vezes em 15 min travava a conta).
+function login_reset(string $email): void {
+ $q=db()->prepare('DELETE FROM iejn_login_attempts WHERE attempt_key IN (?,?)');
+ $q->execute([hash('sha256','ip:'.($_SERVER['REMOTE_ADDR'] ?? 'unknown')),hash('sha256','email:'.$email)]);
+}
 function login_page(): string {
  if (admin()) redirect('/blog/criar/');
  $error='';$email='';
@@ -25,7 +30,7 @@ function login_page(): string {
    $hash=$user['password_hash'] ?? '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
    $valid=password_verify($password,$hash) && strlen($password)<=72;
    if ($user && $valid) {
-    session_regenerate_id(true);$_SESSION['admin_id']=(int)$user['id'];$_SESSION['auth_version']=$user['auth_version'];$_SESSION['csrf']=bin2hex(random_bytes(32));
+    login_reset($email);session_regenerate_id(true);$_SESSION['admin_id']=(int)$user['id'];$_SESSION['auth_version']=$user['auth_version'];$_SESSION['csrf']=bin2hex(random_bytes(32));
     if (password_needs_rehash($hash,PASSWORD_DEFAULT)) {$update=db()->prepare('UPDATE iejn_users SET password_hash=? WHERE id=?');$update->execute([password_hash($password,PASSWORD_DEFAULT),$user['id']]);}
     redirect('/blog/criar/');
    }

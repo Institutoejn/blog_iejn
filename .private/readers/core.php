@@ -40,7 +40,7 @@ function r_install(): void {
         } finally {fclose($handle);chmod($secretPath,0600);}
     }
     foreach(explode(';',file_get_contents(__DIR__.'/schema.sql')) as $sql)if(trim($sql)!=='')db()->exec($sql);
-    r_query('INSERT IGNORE INTO iejn_r_seen (post_id,seen_at) SELECT id,UTC_TIMESTAMP() FROM iejn_posts');
+    r_query('INSERT IGNORE INTO iejn_r_seen (post_id,seen_at) SELECT id,UTC_TIMESTAMP() FROM iejn_posts WHERE '.post_visible_sql());
     foreach(['schema'=>'2','public_enabled'=>'0','automatic'=>'0','digest_enabled'=>'0','digest_time'=>'18:00','installed_at'=>r_now()] as $k=>$v) {
         r_query('INSERT IGNORE INTO iejn_r_settings VALUES (?,?)',[$k,$v]);
     }

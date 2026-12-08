@@ -8,6 +8,7 @@ declare(strict_types=1);
 //   POST /api/hub/subscribers/{id}/cancel      cancela a inscrição (e-mail de cancelamento, salvo {"notify":false})
 //   POST /api/hub/subscribers/{id}/reactivate  reativa uma inscrição cancelada (e-mail de reativação, salvo {"notify":false})
 //   POST /api/hub/posts        publica ou agenda um post preparado no Hub (JSON)
+// stats.posts.items/scheduledItems nunca incluem rascunhos do blog; posts.drafts traz só a contagem.
 
 const HUB_MAX_JSON_BYTES = 6 * 1024 * 1024;
 const HUB_COVER_MAX_BYTES = 3 * 1024 * 1024;
@@ -118,6 +119,8 @@ function hub_stats(): array {
   'posts'=>[
    'total'=>count($published),
    'scheduled'=>count($scheduled),
+   // Posts em preparo direto no blog (rascunho, em revisão, pronto). Nunca aparecem em items.
+   'drafts'=>posts_schema_ready()?(int)db()->query("SELECT COUNT(*) FROM iejn_posts WHERE status<>'publicado'")->fetchColumn():0,
    'last30d'=>$last30,
    'lastPublishedAt'=>$published[0]['createdAt'] ?? null,
    'byCategory'=>array_values($byCategory),
