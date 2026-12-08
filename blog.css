@@ -91,7 +91,7 @@ a.badge:hover{background:var(--cor-destaque-hover)}
 .field>label,.r-field>label,.management-panel label{font:var(--peso-semi) var(--fs-pequeno)/1.4 var(--fonte-corpo);color:var(--cor-texto)}
 .field input:not([type=file]):not([type=checkbox]):not([type=radio]),.field select,.field textarea,
 .r-field input,.r-field select,.r-field textarea,
-.management-panel input:not([type=file]):not([type=checkbox]):not([type=hidden]),.management-panel select,.management-panel textarea,
+.management-panel input:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=hidden]),.management-panel select,.management-panel textarea,
 .campo{display:block;width:100%;min-width:0;min-height:48px;padding:11px 14px;border:1.5px solid var(--cor-borda-campo);border-radius:var(--raio-1);background:var(--c-branco);color:var(--cor-texto);font:var(--peso-regular) 1rem/1.5 var(--fonte-corpo);transition:border-color var(--duracao),box-shadow var(--duracao)}
 .field textarea,.r-field textarea,.management-panel textarea{min-height:110px;resize:vertical}
 :is(.field,.r-field,.management-panel) :is(input,select,textarea):hover:not(:disabled){border-color:var(--cor-primaria)}

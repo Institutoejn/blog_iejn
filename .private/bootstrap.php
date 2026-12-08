@@ -117,13 +117,94 @@ function valid_date(string $s): bool {
  $date=DateTimeImmutable::createFromFormat('!Y-m-d',$s);
  return $date!==false && $date->format('Y-m-d')===$s;
 }
-// Posts agendados (published_at no futuro) só aparecem para a administração e para o Hub.
-function all_posts(bool $includeScheduled=false): array {
- $rows=db()->query('SELECT * FROM iejn_posts'.($includeScheduled?'':' WHERE published_at<=UTC_TIMESTAMP(6)').' ORDER BY published_at DESC,id DESC')->fetchAll();
- return array_map(function(array $r): array {
-  $dt=new DateTimeImmutable($r['published_at'],new DateTimeZone('UTC'));
-  return ['id'=>$r['id'],'slug'=>$r['slug'],'title'=>$r['title'],'date'=>$dt->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('Y-m-d'),'createdAt'=>$dt->format('Y-m-d\TH:i:s.uP'),'excerpt'=>$r['excerpt'],'content'=>$r['content'],'image'=>$r['image'],'alt'=>$r['title'],'category'=>$r['category']];
- },$rows);
+// Situação editorial de cada post (coluna status de iejn_posts).
+// rascunho, revisao e pronto ficam só no painel; publicado com data futura = agendado.
+const POST_PREPARING_STATES=['rascunho','revisao','pronto'];
+const POST_STATES=[
+ 'rascunho'=>['label'=>'Rascunho','description'=>'Em escrita, ainda incompleto.'],
+ 'revisao'=>['label'=>'Em revisão','description'=>'Aguardando leitura de outra pessoa.'],
+ 'pronto'=>['label'=>'Pronto','description'=>'Revisado e pronto para publicar.'],
+ 'agendado'=>['label'=>'Agendado','description'=>'Entra no ar sozinho na data marcada.'],
+ 'publicado'=>['label'=>'Publicado','description'=>'No ar para todos.'],
+];
+/**
+ * Garante as colunas de rascunho/agendamento (status, notes, updated_at).
+ * Migração aditiva e idempotente: os posts existentes ficam como "publicado" pelo DEFAULT,
+ * então o que está no ar não muda. Se o banco recusar o ALTER, o blog segue como antes
+ * (sem rascunhos) e o painel avisa.
+ */
+function posts_schema_ready(): bool {
+ static $ready=null;
+ if ($ready!==null) return $ready;
+ try {
+  $columns=array_column(db()->query('SHOW COLUMNS FROM iejn_posts')->fetchAll(),'Field');
+  $add=[];
+  if (!in_array('status',$columns,true)) $add[]="ADD COLUMN status VARCHAR(16) NOT NULL DEFAULT 'publicado'";
+  if (!in_array('notes',$columns,true)) $add[]='ADD COLUMN notes TEXT NULL';
+  if (!in_array('updated_at',$columns,true)) $add[]='ADD COLUMN updated_at DATETIME(6) NULL';
+  if ($add) {db()->exec('ALTER TABLE iejn_posts '.implode(', ',$add));error_log('IEJN Blog: iejn_posts migrada para rascunhos e agendamento.');}
+  $index=db()->query("SHOW INDEX FROM iejn_posts WHERE Key_name='iejn_status_date'")->fetch();
+  if (!$index) db()->exec('ALTER TABLE iejn_posts ADD INDEX iejn_status_date (status,published_at)');
+  return $ready=true;
+ } catch (PDOException $ex) {
+  error_log('IEJN Blog: migração de rascunhos não aplicada ['.($ex->errorInfo[1] ?? '?').'] '.$ex->getMessage());
+  return $ready=false;
+ }
+}
+/** Condição SQL dos posts que o público pode ver agora (no ar). */
+function post_visible_sql(string $alias=''): string {
+ return (posts_schema_ready()?$alias."status='publicado' AND ":'').$alias.'published_at<=UTC_TIMESTAMP(6)';
+}
+/** Condição SQL dos posts liberados para publicação (no ar + agendados), sem rascunhos. */
+function post_released_sql(string $alias=''): string {
+ return posts_schema_ready()?$alias."status='publicado'":'1=1';
+}
+/** Situação exibida: rascunho, revisao, pronto, agendado ou publicado. */
+function post_state(array $p): string {
+ $status=(string)($p['status'] ?? 'publicado');
+ if (in_array($status,POST_PREPARING_STATES,true)) return $status;
+ return pubtime($p)>microtime(true) ? 'agendado' : 'publicado';
+}
+function post_is_public(array $p): bool {return post_state($p)==='publicado';}
+/** O que falta para um post poder ir ao ar (mesmas regras do Hub). */
+function post_publish_issues(array $row): array {
+ $issues=[];
+ $title=trim((string)($row['title'] ?? ''));
+ if ($title==='') $issues[]='Informe o título.';
+ if (!isset(categories()[(string)($row['category'] ?? '')])) $issues[]='Escolha uma categoria.';
+ $content=(string)($row['content'] ?? '');
+ $hasMedia=(bool)preg_match('~<(img|video|audio|iframe)\b|class="article-link"|class="shorts~i',preg_replace('~^<!--IEJN-BLOCKS:[^>]*-->~','',$content) ?? '');
+ if (mb_strlen(text_plain($content))<20 && !$hasMedia) $issues[]='Escreva o texto do post.';
+ if (trim((string)($row['image'] ?? ''))==='') $issues[]='Adicione a foto de capa.';
+ return $issues;
+}
+/** Lê "AAAA-MM-DDTHH:MM" no horário de Brasília e devolve UTC, ou lança erro claro. */
+function schedule_from_input(string $value): DateTimeImmutable {
+ $date=DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$value,new DateTimeZone('America/Sao_Paulo'));
+ if (!$date || $date->format('Y-m-d\TH:i')!==$value) throw new InvalidArgumentException('Informe a data e a hora do agendamento.');
+ $utc=$date->setTimezone(new DateTimeZone('UTC'));$now=new DateTimeImmutable('now',new DateTimeZone('UTC'));
+ if ($utc<=$now->modify('+1 minute')) throw new InvalidArgumentException('O agendamento precisa ser para uma data e hora futuras (horário de Brasília).');
+ if ($utc>$now->modify('+2 years')) throw new InvalidArgumentException('Agende para no máximo 2 anos à frente.');
+ return $utc;
+}
+function post_stage_saved_message(string $stage): string {
+ return ['rascunho'=>'Rascunho salvo.','revisao'=>'Post salvo e marcado como em revisão.','pronto'=>'Post salvo e marcado como pronto para publicar.'][$stage].' Ele não aparece no blog até ser publicado.';
+}
+function utc_now_sql(): string {return (new DateTimeImmutable('now',new DateTimeZone('UTC')))->format('Y-m-d H:i:s.u');}
+/**
+ * Lista de posts. Padrão: só o que está no ar.
+ * $includeScheduled: soma os agendados (Hub e administração). $includeDrafts: soma rascunhos (só administração).
+ */
+function all_posts(bool $includeScheduled=false,bool $includeDrafts=false): array {
+ $where=$includeDrafts?'':' WHERE '.($includeScheduled?post_released_sql():post_visible_sql());
+ $rows=db()->query('SELECT * FROM iejn_posts'.$where.' ORDER BY published_at DESC,id DESC')->fetchAll();
+ return array_map('post_from_row',$rows);
+}
+/** Converte a linha de iejn_posts no formato usado pelas páginas. */
+function post_from_row(array $r): array {
+ $dt=new DateTimeImmutable($r['published_at'],new DateTimeZone('UTC'));
+ $updated=!empty($r['updated_at'])?(new DateTimeImmutable($r['updated_at'],new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.uP'):null;
+ return ['id'=>$r['id'],'slug'=>$r['slug'],'title'=>$r['title'],'date'=>$dt->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('Y-m-d'),'createdAt'=>$dt->format('Y-m-d\TH:i:s.uP'),'excerpt'=>$r['excerpt'],'content'=>$r['content'],'image'=>$r['image'],'alt'=>$r['title'],'category'=>$r['category'],'status'=>(string)($r['status'] ?? 'publicado'),'notes'=>(string)($r['notes'] ?? ''),'updatedAt'=>$updated];
 }
 function init_schema(): void {
  $sql=file_get_contents(__DIR__.'/schema.sql');
@@ -155,44 +236,73 @@ function store_cover(?array $photo): array {
 function save_post(): never {
  if (!admin()) json_response(['error'=>'Entre novamente para publicar.'],401);
  if (!csrf_valid()) json_response(['error'=>'A sessão expirou. Recarregue a página e tente novamente.'],403);
- $title=input('titulo',180);$subtitle=input('subtitulo',300);$body=input('texto',100000);$cat=input('categoria',64);$submission=input('submissionId',64);
+ // publicacao: agora (padrão, compatível com versões anteriores), agendar ou preparo
+ // (rascunho, em revisão ou pronto, escolhido em "etapa"). Preparo e agendado não aparecem no blog.
+ $mode=input('publicacao',16);if($mode==='rascunho')$mode='preparo';if(!in_array($mode,['agora','agendar','preparo'],true))$mode='agora';
+ $draft=$mode==='preparo';$stage=input('etapa',16);if(!in_array($stage,POST_PREPARING_STATES,true))$stage='rascunho';
+ if ($mode!=='agora' && !posts_schema_ready()) json_response(['error'=>'O banco ainda não aceita rascunhos e agendamentos. Publique agora ou peça à administração para conferir a estrutura do banco.','code'=>'DATABASE_SCHEMA'],503);
+ $title=input('titulo',180);$subtitle=input('subtitulo',300);$body=input('texto',100000);$cat=input('categoria',64);$submission=input('submissionId',64);$notes=input('observacoes',2000);
  if ($title==='' || mb_strlen($title)>180) json_response(['error'=>'Informe um título de até 180 caracteres.','field'=>'titulo'],422);
  if (mb_strlen($subtitle)>300) json_response(['error'=>'O subtítulo deve ter até 300 caracteres.','field'=>'subtitulo'],422);
- if (input('blocks',500000)==='' && ($body==='' || mb_strlen($body)>100000)) json_response(['error'=>'Informe o texto, com até 100.000 caracteres.','field'=>'texto'],422);
- if (!isset(categories()[$cat])) json_response(['error'=>'Selecione uma categoria válida.','field'=>'categoria'],422);
+ if (mb_strlen($notes)>2000) json_response(['error'=>'Use até 2.000 caracteres nas observações internas.','field'=>'observacoes'],422);
+ if (!$draft && input('blocks',500000)==='' && ($body==='' || mb_strlen($body)>100000)) json_response(['error'=>'Informe o texto, com até 100.000 caracteres.','field'=>'texto'],422);
+ if (mb_strlen($body)>100000) json_response(['error'=>'O texto deve ter até 100.000 caracteres.','field'=>'texto'],422);
+ if (!isset(categories()[$cat]) && !($draft && $cat==='')) json_response(['error'=>'Selecione uma categoria válida.','field'=>'categoria'],422);
  if (!preg_match('/^[a-f0-9]{32}$/D',$submission)) json_response(['error'=>'Formulário inválido. Recarregue a página.'],422);
- $find=db()->prepare('SELECT slug FROM iejn_posts WHERE submission_id=?');$find->execute([$submission]);
- if ($slug=$find->fetchColumn()) json_response(['url'=>public_path('/'.$slug.'/')]);
- $created=[];
+ $when=new DateTimeImmutable('now',new DateTimeZone('UTC'));
+ if ($mode==='agendar') {try{$when=schedule_from_input(input('agendar_em',16));}catch(InvalidArgumentException $ex){json_response(['error'=>$ex->getMessage(),'field'=>'agendar_em'],422);}}
+ $find=db()->prepare('SELECT id,slug'.(posts_schema_ready()?',status':'').' FROM iejn_posts WHERE submission_id=?');
+ $answer=function(array $row,int $code=200): never {
+  $status=(string)($row['status'] ?? 'publicado');
+  // Rascunho e agendado voltam ao painel (o aviso fica na sessão); publicado abre o post.
+  if ($status!=='publicado' || isset($row['scheduled'])) json_response(['url'=>public_path(MANAGE_URL),'status'=>isset($row['scheduled'])?'agendado':$status],$code);
+  json_response(['url'=>public_path('/'.$row['slug'].'/'),'status'=>$status],$code);
+ };
+ $find->execute([$submission]);
+ if ($row=$find->fetch()) {$q=db()->prepare('SELECT published_at FROM iejn_posts WHERE id=?');$q->execute([$row['id']]);if(new DateTimeImmutable((string)$q->fetchColumn(),new DateTimeZone('UTC'))>new DateTimeImmutable('now',new DateTimeZone('UTC')))$row['scheduled']=true;$answer($row);}
+ $created=[];$target=null;
  try {
-  $content=input('blocks',500000)!==''?build_article_blocks(null,$created):($subtitle!==''?'<p>'.e($subtitle).'</p>':'').plain_html($body);
-  [$key,$target]=store_cover($_FILES['foto'] ?? null);
+  $content=input('blocks',500000)!==''?build_article_blocks(null,$created,$draft):($subtitle!==''?'<p>'.e($subtitle).'</p>':'').plain_html($body);
+  $image='';
+  if (!$draft || ($_FILES['foto']['error'] ?? UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE) {[$key,$target]=store_cover($_FILES['foto'] ?? null);$image='/media/'.$key;}
  } catch (Throwable $error) {
-  foreach ($created as $file) @unlink($file);
+  if ($target) @unlink($target);foreach ($created as $file) @unlink($file);
   if ($error instanceof InvalidArgumentException) json_response(['error'=>$error->getMessage()],422);
   throw $error;
  }
  $id=bin2hex(random_bytes(16));
  $base=trim(preg_replace('/[^a-z0-9]+/','-',normalize($title)),'-');
  $slug=substr($base ?: 'publicacao',0,120).'-'.substr($id,0,12);
+ $excerpt=$subtitle ?: mb_substr(text_plain($content),0,400);
  try {
-  $q=db()->prepare('INSERT INTO iejn_posts (id,slug,title,excerpt,content,image,category,published_at,submission_id) VALUES (?,?,?,?,?,?,?,?,?)');
-  $q->execute([$id,$slug,$title,$subtitle ?: mb_substr(text_plain($content),0,400),$content,'/media/'.$key,$cat,(new DateTimeImmutable('now',new DateTimeZone('UTC')))->format('Y-m-d H:i:s.u'),$submission]);
+  if (posts_schema_ready()) {
+   $q=db()->prepare('INSERT INTO iejn_posts (id,slug,title,excerpt,content,image,category,published_at,submission_id,status,notes,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+   $q->execute([$id,$slug,$title,$excerpt,$content,$image,$cat,$when->format('Y-m-d H:i:s.u'),$submission,$draft?$stage:'publicado',$notes!==''?$notes:null,utc_now_sql()]);
+  } else {
+   $q=db()->prepare('INSERT INTO iejn_posts (id,slug,title,excerpt,content,image,category,published_at,submission_id) VALUES (?,?,?,?,?,?,?,?,?)');
+   $q->execute([$id,$slug,$title,$excerpt,$content,$image,$cat,$when->format('Y-m-d H:i:s.u'),$submission]);
+  }
  } catch(Throwable $ex) {
-  @unlink($target);foreach ($created as $file) @unlink($file);
+  if ($target) @unlink($target);foreach ($created as $file) @unlink($file);
   $find->execute([$submission]);
-  if ($previous=$find->fetchColumn()) json_response(['url'=>public_path('/'.$previous.'/')]);
+  if ($previous=$find->fetch()) $answer($previous);
   throw $ex;
  }
- json_response(['url'=>public_path('/'.$slug.'/')],201);
+ $row=['id'=>$id,'slug'=>$slug,'status'=>$draft?$stage:'publicado'];if($mode==='agendar')$row['scheduled']=true;
+ $_SESSION['management_notice']=$draft?post_stage_saved_message($stage):($mode==='agendar'?'Publicação agendada para '.$when->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('d/m/Y \à\s H:i').' (horário de Brasília). Até lá ela não aparece no blog.':'');
+ if ($mode==='agora') unset($_SESSION['management_notice']);
+ $answer($row,201);
 }
 function serve_media(string $key): never {
  if (!preg_match('/^[a-f0-9]{32}\.(jpg|png|webp|gif|mp4|webm|mp3|ogg|wav)$/D',$key,$m)) {http_response_code(404);exit;}
- $q=db()->prepare('SELECT id FROM iejn_posts WHERE image=? OR content LIKE ? LIMIT 1');$q->execute(['/media/'.$key,'%src="/media/'.$key.'"%']);
+ // Mídia de rascunho ou de post agendado só aparece para a administração (prévia).
+ $q=db()->prepare('SELECT id FROM iejn_posts WHERE (image=? OR content LIKE ?) AND '.post_visible_sql().' LIMIT 1');$q->execute(['/media/'.$key,'%src="/media/'.$key.'"%']);
+ $public=(bool)$q->fetchColumn();
+ if (!$public && admin()) {$q=db()->prepare('SELECT id FROM iejn_posts WHERE image=? OR content LIKE ? LIMIT 1');$q->execute(['/media/'.$key,'%src="/media/'.$key.'"%']);$found=(bool)$q->fetchColumn();} else $found=$public;
  $path=__DIR__.'/uploads/'.$key;
- if (!$q->fetchColumn() || !is_file($path)) {http_response_code(404);exit;}
+ if (!$found || !is_file($path)) {http_response_code(404);exit;}
  header('Content-Type: '.['jpg'=>'image/jpeg','png'=>'image/png','webp'=>'image/webp','gif'=>'image/gif','mp4'=>'video/mp4','webm'=>'video/webm','mp3'=>'audio/mpeg','ogg'=>'audio/ogg','wav'=>'audio/wav'][$m[1]]);
- header('Cache-Control: public, max-age=86400');header('Accept-Ranges: bytes');
+ header('Cache-Control: '.($public?'public, max-age=86400':'private, no-store'));header('Accept-Ranges: bytes');
  $size=filesize($path);$start=0;$end=$size-1;
  if (isset($_SERVER['HTTP_RANGE'])) {
   if (!preg_match('/^bytes=(\d*)-(\d*)$/D',$_SERVER['HTTP_RANGE'],$range) || ($range[1]==='' && $range[2]==='')) {http_response_code(416);header('Content-Range: bytes */'.$size);exit;}
@@ -317,7 +427,7 @@ function og_render(string $source,string $target,array $p=[]): bool {
  return og_save($img,$target);
 }
 function serve_og_image(string $slug): never {
- $q=db()->prepare('SELECT slug,title,image,category FROM iejn_posts WHERE slug=? AND published_at<=UTC_TIMESTAMP(6) LIMIT 1');$q->execute([$slug]);$p=$q->fetch(PDO::FETCH_ASSOC);
+ $q=db()->prepare('SELECT slug,title,image,category FROM iejn_posts WHERE slug=? AND '.post_visible_sql().' LIMIT 1');$q->execute([$slug]);$p=$q->fetch(PDO::FETCH_ASSOC);
  if (!$p || !is_string($p['image'])) {http_response_code(404);exit;}
  $image=$p['image'];$source=og_source_path($image);
  if (!$source) {if(preg_match('~^https://~i',$image))redirect_external($image);http_response_code(404);exit;}

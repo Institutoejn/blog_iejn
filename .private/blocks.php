@@ -4,7 +4,7 @@ declare(strict_types=1);
 function article_blocks(string $html): array {
  if (preg_match('~^<!--IEJN-BLOCKS:([A-Za-z0-9+/=]+)-->~',$html,$m)) {
   $data=json_decode(base64_decode($m[1],true) ?: '',true);
-  if (is_array($data) && ($data['v'] ?? null)===1 && is_array($data['blocks'] ?? null)) return $data['blocks'];
+  if (is_array($data) && ($data['v'] ?? null)===1 && is_array($data['blocks'] ?? null)) return $data['blocks'] ?: [['type'=>'text','text'=>'']];
  }
  return $html!=='' ? [['type'=>'legacy','text'=>'Conteúdo original preservado']] : [['type'=>'text','text'=>'']];
 }
@@ -66,10 +66,10 @@ function store_block_file(array $file,string $type): array {
  if (!move_uploaded_file($tmp,$target)) throw new RuntimeException('UPLOAD_WRITE_FAILED');
  chmod($target,0640);return [$key,$target];
 }
-function build_article_blocks(?string $old,array &$created): string {
+function build_article_blocks(?string $old,array &$created,bool $allowEmpty=false): string {
  $raw=input('blocks',500000);
  try {$blocks=json_decode($raw,true,32,JSON_THROW_ON_ERROR);} catch (Throwable) {throw new InvalidArgumentException('O conteúdo do editor é inválido. Confira os blocos.');}
- if (!is_array($blocks) || !array_is_list($blocks) || !$blocks || count($blocks)>80) throw new InvalidArgumentException('Use entre 1 e 80 blocos no artigo.');
+ if (!is_array($blocks) || !array_is_list($blocks) || (!$blocks && !$allowEmpty) || count($blocks)>80) throw new InvalidArgumentException('Use entre 1 e 80 blocos no artigo.');
  $oldBlocks=$old!==null?article_blocks($old):[];$existing=[];
  foreach ($oldBlocks as $b) if (isset($b['src'],$b['type'])) $existing[$b['type'].'|'.$b['src']]=true;
  $clean=[];$html='';$length=0;$legacyUsed=false;$shortsUsed=false;
@@ -115,7 +115,8 @@ function build_article_blocks(?string $old,array &$created): string {
   } else throw new InvalidArgumentException('Tipo de bloco desconhecido.');
   $clean[]=$item;
  }
- if (!$clean) throw new InvalidArgumentException('Adicione conteúdo ao artigo.');
+ // Rascunho pode ser salvo ainda sem texto; publicar exige conteúdo.
+ if (!$clean && !$allowEmpty) throw new InvalidArgumentException('Adicione conteúdo ao artigo.');
  // O comentário contém somente a estrutura validada; HTML é sempre gerado no servidor.
  return '<!--IEJN-BLOCKS:'.base64_encode(json_encode(['v'=>1,'blocks'=>$clean],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)).'-->'.$html;
 }

@@ -64,7 +64,8 @@ function transport_endpoints(string $path,string $method): void {
  if($path==='/api/editor/create-status'){
   $submission=is_string($_GET['submission'] ?? null)?$_GET['submission']:'';
   if(!preg_match('/^[a-f0-9]{32}$/D',$submission))json_response(['error'=>'Identificador de publicação inválido.','code'=>'INVALID_REQUEST'],422);
-  $q=db()->prepare('SELECT slug FROM iejn_posts WHERE submission_id=?');$q->execute([$submission]);$slug=$q->fetchColumn();
+  $q=db()->prepare('SELECT slug FROM iejn_posts WHERE submission_id=? AND '.post_visible_sql());$q->execute([$submission]);$slug=$q->fetchColumn();
+  if(!is_string($slug)){$q=db()->prepare('SELECT id FROM iejn_posts WHERE submission_id=?');$q->execute([$submission]);if($q->fetchColumn())json_response(['saved'=>true,'url'=>public_path(MANAGE_URL),'status'=>'preparo']);}
   json_response(['saved'=>is_string($slug),'url'=>is_string($slug)?public_path('/'.$slug.'/'):null]);
  }
  $id=is_string($_GET['id'] ?? null)?$_GET['id']:'';$operation=is_string($_GET['operation'] ?? null)?$_GET['operation']:'';

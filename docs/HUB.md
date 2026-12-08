@@ -25,7 +25,9 @@ A chave pode ir em `Authorization: Bearer …` ou em `X-Hub-Token: …` (a Hosti
 
 ## Agendamento
 
-`publishAt` no futuro grava `published_at` no futuro. Até essa hora o post não aparece na listagem, no sitemap, na página do post (404) nem no envio por e-mail (o worker já filtra `published_at <= agora`). Na tela Gerenciar ele aparece normalmente. Limite: 2 anos à frente.
+`publishAt` no futuro grava `published_at` no futuro. Até essa hora o post não aparece na listagem, no sitemap, na página do post (404) nem no envio por e-mail (o worker já filtra `published_at <= agora`). Na tela Gerenciar ele aparece como **Agendado**. Limite: 2 anos à frente.
+
+Desde a versão com rascunhos no próprio blog (ver `docs/RASCUNHOS-E-AGENDAMENTO.md`), `iejn_posts` tem a coluna `status`. Posts criados pelo Hub entram como `publicado` (no ar ou agendado, conforme `publishAt`). Rascunhos feitos direto no blog (`rascunho`, `revisao`, `pronto`) nunca aparecem em `posts.items` nem em `posts.scheduledItems` de `/api/hub/stats`; o campo novo `posts.drafts` traz só a contagem.
 
 ## Medição de audiência
 

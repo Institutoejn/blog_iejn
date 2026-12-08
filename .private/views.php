@@ -17,7 +17,7 @@ function document(string $title,string $content,string $description='',string $c
 <link rel="canonical" href="<?=e($canonical ?: origin().'/blog/')?>">
 <link rel="icon" type="image/x-icon" href="/favicon.ico?v=4"><link rel="icon" type="image/png" sizes="32x32" href="/assets/ejn-icon-32.png?v=4"><link rel="icon" type="image/png" sizes="192x192" href="/assets/ejn-icon-192.png?v=4"><link rel="apple-touch-icon" sizes="180x180" href="/assets/ejn-icon-180.png?v=4">
 <link rel="preload" href="/assets/Poppins-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/Poppins-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/tokens.css?v=2"><link rel="stylesheet" href="/blog.css?v=7"><script src="/readers.js?v=3" defer></script><script src="/privacy.js?v=1" defer></script>
+<link rel="stylesheet" href="/tokens.css?v=2"><link rel="stylesheet" href="/blog.css?v=8"><script src="/readers.js?v=3" defer></script><script src="/privacy.js?v=1" defer></script>
 <?php if($meta): ?><meta property="og:type" content="<?=isset($meta['published'])?'article':'website'?>"><meta property="og:locale"  content="pt_BR"><meta property="og:site_name" content="Escola Jovens de Negócios"><meta property="og:title" content="<?=e($title)?>"><meta property="og:description" content="<?=e($description)?>"><meta property="og:url" content="<?=e($canonical)?>"><meta property="og:image" content="<?=e($meta['image'])?>"><?php if (str_contains($meta['image'],'/og/')): ?><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><?php endif ?><meta property="og:image:alt" content="<?=e($title)?>"><?php if (isset($meta['published'])): ?><meta property="article:published_time" content="<?=e($meta['published'])?>">
 <script type="application/ld+json"><?=json_encode([
  '@context'=>'https://schema.org','@type'=>'BlogPosting','mainEntityOfPage'=>$canonical,
@@ -126,16 +126,89 @@ function creator(): string {
  ob_start(); ?>
 <main id="content" class="create-main"><div class="shell">
 <div class="admin-toolbar"><a href="/blog/" class="back-link">← Voltar para o blog</a><?=admin_navigation('criar')?></div>
-<header class="create-heading admin-heading"><p class="admin-kicker"><span class="badge">Administração</span></p><h1>Nova publicação</h1><p>Preencha os campos, monte o corpo do artigo e publique. Campos com * são obrigatórios.</p></header>
+<header class="create-heading admin-heading"><p class="admin-kicker"><span class="badge">Administração</span></p><h1>Nova publicação</h1><p>Preencha os campos e monte o corpo do artigo. Salve como rascunho, publique agora ou agende. Campos com * são obrigatórios para publicar.</p></header>
 <form id="create-post" class="create-form" action="/api/posts" method="post" enctype="multipart/form-data"><?=csrf_input()?><input type="hidden" name="submissionId" value="<?=bin2hex(random_bytes(16))?>">
 <div class="admin-field-grid"><div class="field"><label for="titulo">Título *</label><input id="titulo" name="titulo" placeholder="Título da publicação" required maxlength="180" autocomplete="off"></div><div class="field"><label for="subtitulo">Subtítulo</label><input id="subtitulo" name="subtitulo" placeholder="Subtítulo opcional" maxlength="300" autocomplete="off"></div>
 <div class="field"><label for="categoria">Categoria *</label><select id="categoria" name="categoria" required><option value="" disabled selected>Selecione a seção do blog</option><?php foreach(categories() as $id=>$c): ?><option value="<?=e($id)?>"><?=e($c['label'])?></option><?php endforeach ?></select></div></div>
 <?=blocks_editor()?>
-<div class="field"><label for="foto">Foto *</label><input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required aria-describedby="photo-help"><small id="photo-help">JPG, PNG, WebP ou GIF. Limite de 3 MB.</small><div id="photo-preview" class="photo-preview" hidden><img alt="Prévia da foto selecionada"><span id="photo-name"></span><button type="button" id="remove-photo">Remover foto</button></div></div>
-<div id="form-feedback" class="form-feedback" role="status" aria-live="polite" tabindex="-1"></div><div class="form-actions"><a href="/blog/" class="cancel-link">Voltar ao blog</a><button class="donate form-submit" type="submit"><span id="submit-label">Publicar</span><?=ARROW?></button></div><p class="publish-note">Ao enviar, o artigo será publicado e aparecerá automaticamente no blog.</p></form>
+<div class="field"><label for="foto">Foto *</label><input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required aria-describedby="photo-help"><small id="photo-help">JPG, PNG, WebP ou GIF. Limite de 3 MB. Obrigatória para publicar; o rascunho pode ser salvo sem foto.</small><div id="photo-preview" class="photo-preview" hidden><img alt="Prévia da foto selecionada"><span id="photo-name"></span><button type="button" id="remove-photo">Remover foto</button></div></div>
+<?=publication_fieldset()?>
+<div id="form-feedback" class="form-feedback" role="status" aria-live="polite" tabindex="-1"></div><div class="form-actions"><a href="/blog/" class="cancel-link">Voltar ao blog</a><button class="donate form-submit" type="submit"><span id="submit-label">Salvar rascunho</span><?=ARROW?></button></div><p class="publish-note" data-publish-note>O post fica só no painel até você publicar.</p></form>
 <?=admin_logout()?></div></main>
-<?php return document('Criar Post (Blog)',ob_get_clean(),'Crie uma publicação para o blog do IEJN.',origin().'/blog/criar/','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=3">'.editorial_scripts(true).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=3" defer></script><script src="/create.js?v=6" defer></script>'); }
+<?php return document('Criar Post (Blog)',ob_get_clean(),'Crie uma publicação para o blog do IEJN.',origin().'/blog/criar/','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=4">'.editorial_scripts(true).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=4" defer></script><script src="/publish.js?v=1" defer></script><script src="/create.js?v=7" defer></script>'); }
 function auth_page(string $title,string $description,string $form,string $error=''): string {
  $content='<main id="content" class="create-main auth-main"><div class="shell"><a href="/blog/" class="back-link">← Voltar para o blog</a><header class="create-heading admin-heading"><p class="admin-kicker"><span class="badge">Blog EJN</span></p><h1>'.e($title).'</h1><p>'.e($description).'</p></header><section class="editor-signin" aria-label="Formulário de acesso">'.($error?'<p role="alert" class="form-feedback error">'.e($error).'</p>':'').$form.'</section></div></main>';
- return document($title,$content,$description,origin().'/entrar/','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=3">');
+ return document($title,$content,$description,origin().'/entrar/','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=4">');
+}
+// ---------- Rascunhos e agendamento (painel) ----------
+function br_datetime(string $iso,bool $withTime=true): string {
+ try {$d=(new DateTimeImmutable($iso))->setTimezone(new DateTimeZone('America/Sao_Paulo'));}
+ catch (Exception) {return '';}
+ return $withTime ? $d->format('d/m/Y \à\s H:i') : $d->format('d/m/Y');
+}
+function status_badge(string $state): string {
+ return '<span class="status-badge status-badge--'.e($state).'">'.e(POST_STATES[$state]['label'] ?? $state).'</span>';
+}
+/** Situação de envio automático da newsletter, para avisar com precisão no painel. */
+function newsletter_auto_on(): bool {
+ try {return function_exists('r_installed') && r_installed() && r_setting('automatic')==='1';}
+ catch (Throwable) {return false;}
+}
+/**
+ * Caixa "Publicação" usada em /criar/ e na edição: preparo (rascunho, em revisão, pronto),
+ * publicar agora ou agendar (horário de Brasília). Em post no ar: manter ou tirar do ar.
+ */
+function publication_fieldset(?array $post=null,bool $submitted=false): string {
+ $state=$post?post_state($post):'novo';
+ $mail=newsletter_auto_on()?' Os assinantes recebem o e-mail automático alguns minutos depois.':' O envio automático da newsletter está desligado: nenhum e-mail sai sozinho.';
+ $options=[];
+ $prep=['preparo','Salvar em preparo','Fica só no painel, como rascunho, em revisão ou pronto. Ninguém vê no blog e nenhum e-mail é enviado.'];
+ $now=['agora','Publicar agora','Entra no blog na hora.'.$mail];
+ $schedule=['agendar','Agendar publicação','Fica escondido até a data e a hora marcadas (horário de Brasília) e entra no ar sozinho.'.$mail];
+ if ($state==='publicado') $options=[['manter','Manter publicado','O post continua no ar com a data de publicação atual.'],['preparo','Tirar do ar e voltar para preparo','Some do blog, da busca e do sitemap até ser publicado de novo. Quem já recebeu o e-mail não recebe outro.']];
+ elseif ($state==='agendado') $options=[['agendar','Manter agendado','Altere a data ou a hora se quiser. O post segue escondido até lá.'.$mail],$now,['preparo','Cancelar o agendamento e voltar para preparo','O post não entra no ar sozinho.']];
+ else $options=[$prep,$now,$schedule];
+ $default=['novo'=>'preparo','rascunho'=>'preparo','revisao'=>'preparo','pronto'=>'preparo','agendado'=>'agendar','publicado'=>'manter'][$state];
+ $choice=$submitted?input('publicacao',16):$default;if(!in_array($choice,array_column($options,0),true))$choice=$default;
+ $stage=$submitted?input('etapa',16):((string)($post['status'] ?? 'rascunho'));if(!in_array($stage,POST_PREPARING_STATES,true))$stage='rascunho';
+ $when=$submitted?input('agendar_em',16):($state==='agendado'?(new DateTimeImmutable($post['createdAt']))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('Y-m-d\TH:i'):'');
+ $min=(new DateTimeImmutable('now',new DateTimeZone('America/Sao_Paulo')))->modify('+5 minutes')->format('Y-m-d\TH:i');
+ $notes=$submitted?input('observacoes',2000):(string)($post['notes'] ?? '');
+ $detail=match($state){
+  'novo'=>'Novo post. Escolha abaixo se ele fica em preparo, entra no ar agora ou é agendado.',
+  'agendado'=>'Entra no ar em '.br_datetime($post['createdAt']).' (horário de Brasília).',
+  'publicado'=>'No ar desde '.br_datetime($post['createdAt']).'.',
+  default=>'Não aparece no blog. '.POST_STATES[$state]['description'],
+ };
+ ob_start(); ?>
+<fieldset class="publish-box" data-publish-box data-state="<?=e($state)?>">
+ <legend>Publicação</legend>
+ <p class="publish-state"><?php if($state!=='novo'): ?><span>Situação atual:</span> <?=status_badge($state)?> <?php endif ?><span class="publish-state-detail"><?=e($detail)?></span></p>
+ <div class="publish-options" role="radiogroup" aria-label="O que fazer ao salvar">
+ <?php foreach($options as [$value,$label,$help]): ?>
+  <label class="publish-option"><input type="radio" name="publicacao" value="<?=e($value)?>"<?=$choice===$value?' checked':''?>><span><strong><?=e($label)?></strong><small><?=e($help)?></small></span></label>
+  <?php if($value==='preparo' && $state!=='publicado'): ?>
+  <div class="publish-extra" data-publish-extra="preparo"><label for="etapa">Etapa</label><select id="etapa" name="etapa"><?php foreach(POST_PREPARING_STATES as $s): ?><option value="<?=$s?>"<?=$stage===$s?' selected':''?>><?=e(POST_STATES[$s]['label'])?> — <?=e(POST_STATES[$s]['description'])?></option><?php endforeach ?></select></div>
+  <?php elseif($value==='preparo'): ?><input type="hidden" name="etapa" value="rascunho">
+  <?php elseif($value==='agendar'): ?>
+  <div class="publish-extra" data-publish-extra="agendar"><label for="agendar_em">Data e hora (horário de Brasília)</label><input id="agendar_em" type="datetime-local" name="agendar_em" value="<?=e($when)?>" min="<?=e($min)?>" step="60"><small>Ex.: 15/12/2026 às 09:00. O blog confere a fila a cada poucos minutos para enviar a newsletter.</small></div>
+  <?php endif ?>
+ <?php endforeach ?>
+ </div>
+ <?php if($post && in_array($state,POST_PREPARING_STATES,true) && ($issues=post_publish_issues($post))): ?>
+ <div class="publish-issues" role="note"><strong>Antes de publicar, falta:</strong><ul><?php foreach($issues as $issue): ?><li><?=e($issue)?></li><?php endforeach ?></ul></div>
+ <?php endif ?>
+ <div class="field publish-notes"><label for="observacoes">Observações internas <small>(não aparecem no blog)</small></label><textarea id="observacoes" name="observacoes" rows="2" maxlength="2000" placeholder="Ex.: conferir os números com a coordenação antes de publicar."><?=e($notes)?></textarea></div>
+</fieldset>
+<?php return ob_get_clean();
+}
+/** Prévia de rascunho ou post agendado: só para a administração, sem indexação nem métricas. */
+function post_preview(array $p,array $posts): string {
+ $state=post_state($p);
+ $when=$state==='agendado'?' Entra no ar em '.br_datetime($p['createdAt']).' (horário de Brasília).':' Ainda não está no blog.';
+ $banner='<div class="preview-banner" role="status"><div class="shell"><p>'.status_badge($state).' <strong>Prévia.</strong> Só a administração vê esta página.'.e($when).'</p><a class="btn btn--pequeno btn--escuro" href="'.MANAGE_URL.'?editar='.rawurlencode((string)$p['id']).'">Editar e publicar</a></div></div>';
+ if ($p['image']==='') $p['image']='/assets/og-blog.jpg';
+ $html=article($p,$posts);
+ $html=preg_replace('~<main id="content" class="article-main">~',$banner.'$0',$html,1) ?? $html;
+ return str_replace('</head>','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=4"></head>',$html);
 }

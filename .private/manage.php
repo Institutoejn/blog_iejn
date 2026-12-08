@@ -72,8 +72,7 @@ function manage_blog(string $method): never {
                 $query->execute([$id]);
                 management_result($query->rowCount() ? 'Publicação excluída.' : 'A publicação já foi removida.');
             }
-            update_managed_post($post);
-            management_result('Alterações salvas.');
+            management_result(update_managed_post($post));
         } catch (InvalidArgumentException $exception) {
             if (http_response_code()===200 || !http_response_code()) http_response_code(422);
             if(request_wants_json())json_response(['error'=>$exception->getMessage(),'code'=>$exception instanceof PostSaveConflict?'SAVE_CONFLICT':'VALIDATION_FAILED'],$exception instanceof PostSaveConflict?409:422);
@@ -93,15 +92,16 @@ function manage_blog(string $method): never {
     ?>
 <main class="management" id="content"><div class="shell">
     <div class="admin-toolbar"><a class="back-link" href="/blog/">← Voltar para o blog</a><?=admin_navigation('gerenciar')?></div>
-    <header class="create-heading admin-heading"><p class="admin-kicker"><span class="badge">Administração</span></p><h1>Gerenciar blog</h1><p>Edite, exclua e organize as publicações e as categorias.</p></header>
+    <header class="create-heading admin-heading"><p class="admin-kicker"><span class="badge">Administração</span></p><h1>Gerenciar blog</h1><p>Edite, publique, agende, exclua e organize as publicações e as categorias.</p></header>
     <?php if ($notice): ?><p class="management-notice" role="status"><?=e($notice)?></p><?php endif ?>
     <?php if ($error): ?><p role="alert" class="management-error"><?=e($error)?></p><?php endif ?>
+    <?php if (!posts_schema_ready()): ?><p role="alert" class="management-error">O banco ainda não recebeu as colunas de rascunho e agendamento. Os posts continuam no ar normalmente, mas salvar em preparo e agendar ficam indisponíveis. Peça à administração para conferir se o usuário do banco pode alterar tabelas (ALTER).</p><?php endif ?>
     <?php if ($editing): ?>
         <?php render_post_editor($post,$method==='POST'); ?>
     <?php elseif ($post && isset($_GET['excluir'])): ?>
         <section class="management-panel management-delete">
             <h2>Excluir publicação?</h2>
-            <p>Você vai remover permanentemente <strong><?=e($post['title'])?></strong> das duas páginas do blog.</p>
+            <p>Você vai remover permanentemente <strong><?=e($post['title'])?></strong><?=in_array($post['status'] ?? 'publicado',POST_PREPARING_STATES,true)?' (em preparo, ainda fora do blog)':' das duas páginas do blog'?>. Esta ação não pode ser desfeita.</p>
             <form method="post" action="<?=MANAGE_URL?>">
                 <?=csrf_input()?>
                 <input type="hidden" name="action" value="delete">
@@ -135,28 +135,45 @@ function manage_blog(string $method): never {
                 </form>
             </div>
             <?php
-            $posts = all_posts(true);
+            $posts = all_posts(true,true);
             if ($search!=='') {
                 $term = normalize($search);
                 $posts = array_filter($posts,fn(array $item): bool => str_contains(normalize($item['title']),$term));
             }
+            $groups = ['todos'=>['Todos',fn(string $s)=>true],'preparo'=>['Em preparo',fn(string $s)=>in_array($s,POST_PREPARING_STATES,true)],'agendados'=>['Agendados',fn(string $s)=>$s==='agendado'],'publicados'=>['Publicados',fn(string $s)=>$s==='publicado']];
+            $filter = is_string($_GET['situacao'] ?? null) && isset($groups[$_GET['situacao']]) ? $_GET['situacao'] : 'todos';
+            $states = [];foreach ($posts as $item) $states[$item['id']] = post_state($item);
+            $counts = array_map(fn(array $g)=>count(array_filter($states,$g[1])),$groups);
+            $posts = array_values(array_filter($posts,fn(array $item)=>$groups[$filter][1]($states[$item['id']])));
+            // Em preparo e agendados primeiro (o que pede ação), depois o que está no ar.
+            $rank = ['rascunho'=>0,'revisao'=>0,'pronto'=>0,'agendado'=>1,'publicado'=>2];
+            usort($posts,function(array $x,array $y) use($rank,$states): int {
+                $r = $rank[$states[$x['id']]] <=> $rank[$states[$y['id']]];
+                if ($r) return $r;
+                if ($states[$x['id']]==='agendado') return pubtime($x) <=> pubtime($y);
+                if (in_array($states[$x['id']],POST_PREPARING_STATES,true)) return strcmp((string)$y['updatedAt'],(string)$x['updatedAt']);
+                return pubtime($y) <=> pubtime($x);
+            });
+            $filterHref = function(string $key) use($search): string {$params=array_filter(['situacao'=>$key==='todos'?'':$key,'q'=>$search],fn($v)=>$v!=='');return MANAGE_URL.($params?'?'.http_build_query($params):'');};
             ?>
-            <?php if (!$posts): ?><p class="empty-state">Nenhuma publicação encontrada.</p><?php else: ?>
+            <nav class="status-filters" aria-label="Filtrar por situação"><?php foreach ($groups as $key=>[$label]): ?><a class="status-filter<?=$filter===$key?' active':''?>" href="<?=e($filterHref($key))?>"<?=$filter===$key?' aria-current="true"':''?>><?=e($label)?> <span><?=$counts[$key]?></span></a><?php endforeach ?></nav>
+            <?php if (!$posts): ?><p class="empty-state"><?=$filter==='preparo'?'Nenhum post em preparo. Crie um em "Criar post" e salve como rascunho.':($filter==='agendados'?'Nenhuma publicação agendada.':'Nenhuma publicação encontrada.')?></p><?php else: ?>
             <p class="table-count"><?=count($posts)?> <?=count($posts)===1?'publicação':'publicações'?></p>
             <div class="table-wrap">
                 <table class="table table--posts">
                     <caption class="sr-only">Publicações do blog</caption>
-                    <thead><tr><th scope="col">Capa</th><th scope="col">Título</th><th scope="col">Categoria</th><th scope="col">Publicação</th><th scope="col">Ações</th></tr></thead>
+                    <thead><tr><th scope="col">Capa</th><th scope="col">Título</th><th scope="col">Categoria</th><th scope="col">Situação</th><th scope="col">Data</th><th scope="col">Ações</th></tr></thead>
                     <tbody>
-                    <?php foreach ($posts as $post): ?>
-                        <tr>
-                            <td class="table-thumb-cell"><img class="table-thumb" src="<?=e($post['image'])?>" alt="" width="96" height="64" loading="lazy"></td>
-                            <td data-label="Título"><strong class="table-title"><?=e($post['title'])?></strong></td>
-                            <td data-label="Categoria"><span class="badge"><?=e(categories()[category($post)]['label'])?></span></td>
-                            <td data-label="Publicação"><time datetime="<?=e($post['date'])?>"><?=implode('/',array_reverse(explode('-',$post['date'])))?></time></td>
+                    <?php foreach ($posts as $post): $state = $states[$post['id']]; $public = $state==='publicado'; ?>
+                        <tr class="row-<?=e($state)?>">
+                            <td class="table-thumb-cell"><?php if ($post['image']!==''): ?><img class="table-thumb" src="<?=e($post['image'])?>" alt="" width="96" height="64" loading="lazy"><?php else: ?><span class="table-thumb table-thumb--vazia" aria-label="Sem capa">Sem capa</span><?php endif ?></td>
+                            <td data-label="Título"><strong class="table-title"><?=e($post['title'])?></strong><?php if ($post['notes']!==''): ?><small class="table-note" title="Observação interna"><?=e(mb_strimwidth($post['notes'],0,90,'…'))?></small><?php endif ?></td>
+                            <td data-label="Categoria"><?php if (isset(categories()[$post['category']])): ?><span class="badge"><?=e(categories()[$post['category']]['label'])?></span><?php else: ?><span class="badge badge--neutro">Sem categoria</span><?php endif ?></td>
+                            <td data-label="Situação"><?=status_badge($state)?></td>
+                            <td data-label="Data" class="table-date"><?php if ($state==='agendado'): ?><span>Entra no ar</span><time datetime="<?=e($post['createdAt'])?>"><?=e(br_datetime($post['createdAt']))?></time><?php elseif ($public): ?><span>Publicado</span><time datetime="<?=e($post['date'])?>"><?=implode('/',array_reverse(explode('-',$post['date'])))?></time><?php else: ?><span>Atualizado</span><time datetime="<?=e((string)($post['updatedAt'] ?? $post['createdAt']))?>"><?=e(br_datetime((string)($post['updatedAt'] ?? $post['createdAt'])))?></time><?php endif ?></td>
                             <td data-label="Ações"><div class="table-actions">
-                                <a class="btn btn--pequeno btn--secundario" href="/<?=e($post['slug'])?>/" aria-label="Ver post: <?=e($post['title'])?>">Ver post</a>
-                                <a class="btn btn--pequeno btn--escuro" href="<?=MANAGE_URL?>?editar=<?=rawurlencode($post['id'])?>" aria-label="Editar: <?=e($post['title'])?>">Editar</a>
+                                <a class="btn btn--pequeno btn--secundario" href="/<?=e($post['slug'])?>/" aria-label="<?=$public?'Ver post':'Pré-visualizar'?>: <?=e($post['title'])?>"><?=$public?'Ver post':'Prévia'?></a>
+                                <a class="btn btn--pequeno btn--escuro" href="<?=MANAGE_URL?>?editar=<?=rawurlencode($post['id'])?>" aria-label="<?=$public?'Editar':'Editar e publicar'?>: <?=e($post['title'])?>"><?=$public?'Editar':'Editar e publicar'?></a>
                                 <a class="btn btn--pequeno btn--perigo-contorno management-remove" href="<?=MANAGE_URL?>?excluir=<?=rawurlencode($post['id'])?>" aria-label="Excluir: <?=e($post['title'])?>">Excluir</a>
                             </div></td>
                         </tr>
@@ -170,32 +187,52 @@ function manage_blog(string $method): never {
     <?=admin_logout()?>
 </div></main>
     <?php
-    echo document('Gerenciar blog',ob_get_clean(),'','', '<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=3">'.editorial_scripts((bool)$editing).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=3" defer></script>');
+    echo document('Gerenciar blog',ob_get_clean(),'','', '<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=4">'.editorial_scripts((bool)$editing).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=4" defer></script>'.($editing?'<script src="/publish.js?v=1" defer></script>':''));
     exit;
 }
 
 function post_revision(array $post): string {
-    return hash('sha256',serialize([$post['title'],$post['excerpt'],$post['content'],$post['category'],$post['image']]));
+    return hash('sha256',serialize([$post['title'],$post['excerpt'],$post['content'],$post['category'],$post['image'],(string)($post['status'] ?? 'publicado'),(string)$post['published_at'],(string)($post['notes'] ?? '')]));
 }
 
-function update_managed_post(array $post): void {
+/**
+ * Salva a edição e aplica a escolha de publicação:
+ * preparo (rascunho/revisao/pronto), agora, agendar (data futura, horário de Brasília) ou manter.
+ * Devolve a mensagem para o painel.
+ */
+function update_managed_post(array $post): string {
     $operation=input('operation',32);
     if($operation!==''&&!preg_match('/^[a-f0-9]{32}$/D',$operation))throw new InvalidArgumentException('Identificador de salvamento inválido. Reabra a edição em outra aba.');
     $requestHash=save_request_hash();$receipt=saved_receipt($post['content']);
     if($operation!==''&&($receipt['operation'] ?? '')===$operation){
-        if(($receipt['requestHash'] ?? '')===$requestHash)return;
+        if(($receipt['requestHash'] ?? '')===$requestHash)return 'Alterações salvas.';
         throw new PostSaveConflict('Este envio já foi concluído com outros dados. Reabra a publicação antes de salvar.');
     }
     $expected=input('revision',64);
     if (!hash_equals(post_revision($post),$expected)) throw new PostSaveConflict('A publicação mudou durante a edição. Preserve seu rascunho e reabra o post em outra aba.');
-    $title=input('titulo',180);$excerpt=input('resumo',2000);$body=str_replace(["\r\n","\r"],"\n",input('texto',100000));$category=input('categoria',64);
-    if($title===''||mb_strlen($title)>180||(input('blocks',500000)===''&&($body===''||mb_strlen($body)>100000))||mb_strlen($excerpt)>2000)throw new InvalidArgumentException('Preencha título e texto respeitando os limites do formulário.');
-    if(!isset(categories()[$category]))throw new InvalidArgumentException('Selecione uma categoria válida.');
+    $schema=posts_schema_ready();
+    $state=post_state(post_from_row($post));
+    $mode=input('publicacao',16);
+    $allowed=$state==='publicado'?['manter','preparo']:($state==='agendado'?['agendar','agora','preparo']:['preparo','agora','agendar']);
+    if($mode==='')$mode=$state==='publicado'?'manter':($state==='agendado'?'agendar':'preparo');
+    if(!in_array($mode,$allowed,true))throw new InvalidArgumentException('Escolha o que fazer com a publicação.');
+    if(!$schema&&$mode!=='manter')throw new InvalidArgumentException('O banco ainda não aceita rascunhos e agendamentos. Peça à administração para conferir a estrutura do banco.');
+    $stage=input('etapa',16);if(!in_array($stage,POST_PREPARING_STATES,true))$stage='rascunho';
+    $preparing=$mode==='preparo';
+    $title=input('titulo',180);$excerpt=input('resumo',2000);$body=str_replace(["\r\n","\r"],"\n",input('texto',100000));$category=input('categoria',64);$notes=input('observacoes',2000);
+    if($title===''||mb_strlen($title)>180||mb_strlen($excerpt)>2000||mb_strlen($body)>100000)throw new InvalidArgumentException('Preencha o título e respeite os limites do formulário.');
+    if(!$preparing&&input('blocks',500000)===''&&$body==='')throw new InvalidArgumentException('Escreva o texto do post antes de publicar.');
+    if(mb_strlen($notes)>2000)throw new InvalidArgumentException('Use até 2.000 caracteres nas observações internas.');
+    if(!isset(categories()[$category])&&!($preparing&&$category===''))throw new InvalidArgumentException('Selecione uma categoria válida.');
+    $when=null;
+    if($mode==='agendar')$when=schedule_from_input(input('agendar_em',16));
+    if($mode==='agora')$when=new DateTimeImmutable('now',new DateTimeZone('UTC'));
     $created=[];$target=null;$pdo=db();$started=false;
     try {
-        $content=input('blocks',500000)!==''?build_article_blocks($post['content'],$created):($body===editable_body($post['content'])?$post['content']:plain_html($body));
+        $content=input('blocks',500000)!==''?build_article_blocks($post['content'],$created,$preparing):($body===editable_body($post['content'])?$post['content']:plain_html($body));
         $content=stamp_save_receipt($content,$operation,$requestHash);$image=$post['image'];
         if(($_FILES['foto']['error'] ?? UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE){[$key,$target]=store_cover($_FILES['foto']);$image='/media/'.$key;}
+        if(!$preparing&&($issues=post_publish_issues(['title'=>$title,'category'=>$category,'content'=>$content,'image'=>$image])))throw new InvalidArgumentException('Para publicar, falta: '.implode(' ',$issues));
         // Bloqueio no MySQL: comparar a revisão exata em PHP evita depender da
         // collation do conteúdo ou transportar o HTML antigo em todo o WHERE.
         $pdo->beginTransaction();$started=true;
@@ -203,24 +240,42 @@ function update_managed_post(array $post): void {
         $query=$pdo->prepare('SELECT * FROM iejn_posts WHERE id=?'.$lock);$query->execute([$post['id']]);$current=$query->fetch(PDO::FETCH_ASSOC);
         if(!$current)throw new PostSaveConflict('Esta publicação foi removida enquanto você editava. Seu rascunho foi preservado.');
         if(!hash_equals(post_revision($current),$expected))throw new PostSaveConflict('A publicação mudou durante a edição. Preserve seu rascunho e reabra o post em outra aba.');
-        $query=$pdo->prepare('UPDATE iejn_posts SET title=?,excerpt=?,content=?,category=?,image=? WHERE id=?');
-        $query->execute([$title,$excerpt,$content,$category,$image,$post['id']]);
+        if($schema){
+            $status=$preparing?$stage:'publicado';
+            $publishedAt=$when?$when->format('Y-m-d H:i:s.u'):$current['published_at'];
+            // Ao voltar para preparo, a data guarda o momento da mudança (não é exibida ao público).
+            if($preparing)$publishedAt=utc_now_sql();
+            $query=$pdo->prepare('UPDATE iejn_posts SET title=?,excerpt=?,content=?,category=?,image=?,status=?,published_at=?,notes=?,updated_at=? WHERE id=?');
+            $query->execute([$title,$excerpt,$content,$category,$image,$status,$publishedAt,$notes!==''?$notes:null,utc_now_sql(),$post['id']]);
+        } else {
+            $query=$pdo->prepare('UPDATE iejn_posts SET title=?,excerpt=?,content=?,category=?,image=? WHERE id=?');
+            $query->execute([$title,$excerpt,$content,$category,$image,$post['id']]);
+        }
         $pdo->commit();$started=false;
     } catch(Throwable $error){
         if($started&&$pdo->inTransaction())$pdo->rollBack();
         if($target!==null)@unlink($target);foreach($created as $file)@unlink($file);
         throw $error;
     }
+    $mail=newsletter_auto_on()?' Os assinantes recebem o e-mail automático alguns minutos depois de entrar no ar.':'';
+    return match($mode){
+        'preparo'=>$state==='publicado'?'Post tirado do ar e devolvido para preparo. '.post_stage_saved_message($stage):($state==='agendado'?'Agendamento cancelado. '.post_stage_saved_message($stage):post_stage_saved_message($stage)),
+        'agora'=>'Post publicado. Ele já aparece no blog.'.$mail,
+        'agendar'=>'Publicação agendada para '.br_datetime($when->format(DATE_ATOM)).' (horário de Brasília). Até lá ela não aparece no blog.'.$mail,
+        default=>'Alterações salvas.',
+    };
 }
 
 function render_post_editor(array $post,bool $submitted): void {
     $title = $submitted ? input('titulo',180) : $post['title'];
     $excerpt = $submitted ? input('resumo',2000) : $post['excerpt'];
     $body = $submitted ? input('texto',100000) : editable_body($post['content']);
-    $selected = $submitted ? input('categoria',64) : category($post);
+    $selected = $submitted ? input('categoria',64) : (string)$post['category'];
+    $view = post_from_row($post);
     ?>
 <section class="management-panel">
-    <h2>Editar publicação</h2>
+    <h2>Editar publicação <?=status_badge(post_state($view))?></h2>
+    <?php if (post_state($view)!=='publicado'): ?><p class="management-preview-link"><a href="/<?=e($post['slug'])?>/" target="_blank" rel="noopener">Abrir prévia em outra aba ↗</a> <small>Só a administração vê.</small></p><?php endif ?>
     <script type="application/json" id="authoring-post-data"><?=json_encode(editorial_post_data($post),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
     <form method="post" action="<?=MANAGE_URL?>" enctype="multipart/form-data">
         <?=csrf_input()?>
@@ -230,13 +285,15 @@ function render_post_editor(array $post,bool $submitted): void {
         <label>Título <input name="titulo" value="<?=e($title)?>" maxlength="180" required></label>
         <label>Resumo do card <textarea name="resumo" rows="3" maxlength="2000"><?=e($excerpt)?></textarea></label>
         <label>Categoria <select name="categoria" required>
+            <?php if (!isset(categories()[$selected])): ?><option value="" selected>Selecione a seção do blog</option><?php endif ?>
             <?php foreach (categories() as $slug=>$category): ?>
                 <option value="<?=e($slug)?>"<?=$selected===$slug?' selected':''?>><?=e($category['label'])?></option>
             <?php endforeach ?>
         </select></label>
         <?=blocks_editor($post['content'],$submitted)?>
-        <label>Nova capa (opcional) <input type="file" name="foto" accept="image/jpeg,image/png,image/webp,image/gif"></label>
-        <button class="donate" type="submit">Salvar alterações</button>
+        <label><?=$post['image']===''?'Foto de capa (obrigatória para publicar)':'Nova capa (opcional)'?> <input type="file" name="foto" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+        <?=publication_fieldset($view,$submitted)?>
+        <button class="donate" type="submit" data-publish-submit>Salvar alterações</button>
         <a class="cancel-link" href="<?=MANAGE_URL?>">Cancelar</a>
     </form>
 </section>

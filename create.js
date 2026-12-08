@@ -20,19 +20,19 @@
  let sending=false;
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(sending||!form.reportValidity())return;
-  if(form.IEJNValidate && !form.IEJNValidate())return;const data=new FormData(form);sending=true;submit.disabled=true;label.textContent='PUBLICANDO…';form.setAttribute('aria-busy','true');tell('Enviando a imagem e criando a publicação…');
+  if(form.IEJNValidate && !form.IEJNValidate())return;const data=new FormData(form);const mode=form.IEJNPublishMode?.()||'agora';const idle=form.IEJNPublishLabel?.()||'Publicar';sending=true;submit.disabled=true;label.textContent=mode==='preparo'?'Salvando…':mode==='agendar'?'Agendando…':'Publicando…';form.setAttribute('aria-busy','true');tell(mode==='preparo'?'Salvando o rascunho no blog…':'Enviando a imagem e criando a publicação…');
   try {
    await window.IEJNSave.session(form);data.set('csrf',form.querySelector('[name=csrf]').value);
    let result;
    try{result=await window.IEJNSave.request((window.IEJN_BASE_PATH||'')+'/api/posts',{method:'POST',body:data});}
    catch(error){if(!error.uncertain)throw error;try{const verified=await window.IEJNSave.verifyCreate(data.get('submissionId'));if(!verified.saved)throw error;result=verified;}catch{throw error;}}
-   const destination=window.IEJNSave.localRedirect(result.url,true);result.url=destination;
-   tell('Publicação criada com sucesso.');
-   const link=document.createElement('a');link.href=result.url;link.textContent=' Abrir artigo';feedback.append(link);
-   label.textContent='PUBLICADO';
+   const destination=window.IEJNSave.localRedirect(result.url,!/\/gerenciar\/$/.test(new URL(result.url,location.href).pathname));result.url=destination;
+   tell(mode==='preparo'?'Rascunho salvo.':mode==='agendar'?'Publicação agendada.':'Publicação criada com sucesso.');
+   const link=document.createElement('a');link.href=result.url;link.textContent=mode==='agora'?' Abrir artigo':' Abrir no painel';feedback.append(link);
+   label.textContent=mode==='preparo'?'Salvo':mode==='agendar'?'Agendado':'Publicado';
    form.IEJNSaved?.();window.location.assign(result.url);
   } catch(error) {
-   tell(error instanceof Error?error.message:'Não foi possível publicar. Tente novamente.',true);feedback.focus();sending=false;submit.disabled=false;label.textContent='PUBLICAR';
+   tell(error instanceof Error?error.message:'Não foi possível salvar. Tente novamente.',true);feedback.focus();sending=false;submit.disabled=false;label.textContent=idle;
   } finally {form.removeAttribute('aria-busy');}
  });
 })();

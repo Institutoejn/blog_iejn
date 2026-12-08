@@ -62,6 +62,11 @@ try {
  // Compatibilidade com links antigos /blog/slug/ e com os novos /slug/.
  if (str_starts_with($slug,'blog/')) $slug=substr($slug,5);
  foreach($posts as $post) if($post['slug']===$slug) {if($path!=='/'.$slug.'/')redirect('/'.$slug.'/',301);metrics_record_view((string)$post['id']);echo metrics_attach(article($post,$posts),(string)$post['id']);exit;}
+ // Prévia de rascunho ou post agendado: só com sessão de administração (sem métricas e sem indexação).
+ if (isset($_COOKIE['iejn_blog_session']) && preg_match('~^[a-z0-9-]{1,190}$~D',$slug) && admin()) {
+  $q=db()->prepare('SELECT * FROM iejn_posts WHERE slug=? LIMIT 1');$q->execute([$slug]);
+  if ($row=$q->fetch()) {if($path!=='/'.$slug.'/')redirect('/'.$slug.'/',301);header('X-Robots-Tag: noindex, nofollow');echo post_preview(post_from_row($row),$posts);exit;}
+ }
  if(request_wants_json())json_response(['error'=>'Esta rota não existe nesta versão do blog. Confira se todos os arquivos da atualização foram copiados.','code'=>'ROUTE_NOT_FOUND'],404);
  http_response_code(404);echo document('Página não encontrada','<main id="content" class="status-page"><div class="shell"><span class="badge">Erro 404</span><h1>Página não <span class="destaque-manuscrito">encontrada</span></h1><p>O endereço pode ter mudado ou a publicação saiu do ar. Que tal voltar para o blog e descobrir outras histórias?</p><a class="btn btn--destaque" href="/blog/">Voltar ao blog</a></div></main>');
 } catch(Throwable $ex) {

@@ -33,7 +33,18 @@ Para funcionar no servidor são necessários: `.private/readers-config.php` (mod
 
 O módulo Blog do EJN Hub lê indicadores e publica posts por uma ponte protegida por chave. Detalhes, rotas, métricas e instalação em [docs/HUB.md](docs/HUB.md).
 
+## Rascunhos e agendamento
+
+Em `/blog/criar/` e na edição em `/blog/gerenciar/`, a caixa **Publicação** oferece: salvar **em preparo** (Rascunho, Em revisão ou Pronto), **publicar agora** ou **agendar** para uma data e hora de Brasília. É o mesmo fluxo de situações do módulo Blog do EJN Hub. Detalhes, regras e a migração do banco em [docs/RASCUNHOS-E-AGENDAMENTO.md](docs/RASCUNHOS-E-AGENDAMENTO.md).
+
+## Testes (somente ambiente local)
+
+- `php tests/renderizacao.php`: páginas e regras puras, sem gravar no banco.
+- `php tests/fluxo-publicacao.php http://localhost:8080 EMAIL SENHA`: rascunho, agendamento, publicação, Hub e newsletter de ponta a ponta. Cria e apaga posts de teste e se recusa a rodar fora de `localhost`.
+
 ## Histórico de mudanças
+
+- **Rascunhos e agendamento de posts** (em revisão): situações Rascunho, Em revisão, Pronto, Agendado e Publicado (iguais às do EJN Hub); salvar sem foto e sem texto enquanto está em preparo; lista do que falta para publicar; agendar em horário de Brasília; tirar do ar; prévia só para a administração; filtros por situação no Gerenciar; rascunhos e agendados fora da listagem, busca, sitemap, `/og/`, mídia pública, links internos, estatísticas do Hub e newsletter, que só sai quando o post entra no ar. Migração automática e aditiva da tabela `iejn_posts`. Correções da rodada de testes: login certo não zerava o limite de tentativas (6 entradas em 15 min travavam a conta), rádios dentro do painel herdavam o estilo de campo de texto, e `tests/renderizacao.php` voltou a rodar.
 
 - **Newsletter sem confirmação dupla** (em revisão): a inscrição fica ativa na hora e sai um único e-mail de boas-vindas; o link "Cancelar inscrição" dos e-mails abre um modal no próprio blog (o cancelamento só acontece no toque em "Sim, cancelar", para filtros de e-mail não cancelarem sozinhos); depois sai um e-mail de cancelamento com botão para reativar em até 30 dias; o Hub ganha `POST /api/hub/subscribers/{id}/cancel` e `/reactivate` e o filtro `?since=`; proteções leves contra robôs (honeypot, tempo mínimo, limites por IP, por endereço e por hora). Política de privacidade atualizada (versão v3).
 - **Foto preenchendo o topo dos cards** (08/12/2026): nos cards de Stories e feed a foto sempre preenche todo o topo e se funde ao degradê, sem a versão desfocada e o recorte que apareciam com fotos horizontais.

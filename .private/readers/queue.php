@@ -74,7 +74,8 @@ function r_campaign_action(string $id,string $action): void {
 }
 function r_scan_future_posts(): void {
     $automatic=r_setting('automatic')==='1';$enabledAt=r_setting('automatic_since','9999-12-31 23:59:59');
-    $rows=r_query('SELECT p.id,p.published_at FROM iejn_posts p LEFT JOIN iejn_r_seen s ON s.post_id=p.id WHERE s.post_id IS NULL AND p.published_at<=UTC_TIMESTAMP() ORDER BY p.published_at,p.id LIMIT 100')->fetchAll();
+    // Só posts no ar: rascunhos e agendados ficam fora até a hora da publicação.
+    $rows=r_query('SELECT p.id,p.published_at FROM iejn_posts p LEFT JOIN iejn_r_seen s ON s.post_id=p.id WHERE s.post_id IS NULL AND '.post_visible_sql('p.').' ORDER BY p.published_at,p.id LIMIT 100')->fetchAll();
     foreach($rows as $row){
         if($automatic&&$row['published_at']>=$enabledAt){
             $routes=array_values(array_intersect(json_decode(r_setting('automatic_routes','[]'),true) ?: [],['email_each','email_daily']));
