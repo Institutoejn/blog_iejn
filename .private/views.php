@@ -94,7 +94,11 @@ function podjovens_highlight(string $variant='strip'): string {
  $mic='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg>';
  $id='podjovens-'.$variant;
  if ($variant==='cta') return '<aside class="podjovens podjovens--cta" aria-labelledby="'.$id.'"><div class="podjovens-copy"><span class="badge badge--escuro">PodJovens</span><h2 id="'.$id.'">Tem história que merece ser <span class="destaque-manuscrito">ouvida</span></h2><p>O podcast oficial do Instituto Escola Jovens de Negócios conversa com quem está empreendendo, estudando e fazendo acontecer.</p></div><a class="btn btn--destaque" href="'.$url.'" target="_blank" rel="noopener noreferrer">'.$mic.'Ouvir o PodJovens</a></aside>';
- return '<section class="shell podjovens podjovens--strip" aria-labelledby="'.$id.'"><span class="podjovens-icon">'.$mic.'</span><div class="podjovens-copy"><p class="podjovens-kicker">Podcast oficial do EJN</p><h2 id="'.$id.'">Pod<span class="destaque-manuscrito">Jovens</span></h2><p>Histórias reais de jovens que decidiram empreender, contadas por quem viveu.</p></div><a class="btn btn--destaque" href="'.$url.'" target="_blank" rel="noopener noreferrer">Assistir no YouTube '.ARROW.'</a></section>';
+ // Faixa da listagem: o título "Ouça o PodJovens" e o link para a categoria deixam claro que a faixa é o podcast
+ // no YouTube e que a seção "PodJovens" mais abaixo reúne os posts do blog sobre ele.
+ $category='';foreach(categories() as $slug=>$c) if(normalize($c['label'])==='podjovens'){$category=(string)$slug;break;}
+ $posts=$category!==''?'<a class="podjovens-link" href="/blog/?categoria='.e($category).'#publicacoes">Ver posts do PodJovens no blog</a>':'';
+ return '<section class="shell podjovens podjovens--strip" aria-labelledby="'.$id.'"><span class="podjovens-icon">'.$mic.'</span><div class="podjovens-copy"><p class="podjovens-kicker">Podcast oficial do EJN · no YouTube</p><h2 id="'.$id.'">Ouça o Pod<span class="destaque-manuscrito">Jovens</span></h2><p>Histórias reais de jovens que decidiram empreender, contadas por quem viveu.</p></div><div class="podjovens-actions"><a class="btn btn--destaque" href="'.$url.'" target="_blank" rel="noopener noreferrer">Assistir no YouTube '.ARROW.'</a>'.$posts.'</div></section>';
 }
 function article(array $p,array $posts): string {
  $cat=category($p);$related=array_values(array_filter($posts,fn($other)=>$other['id']!==$p['id']));
