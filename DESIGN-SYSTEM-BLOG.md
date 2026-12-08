@@ -148,6 +148,10 @@ Cada componente tem uma classe só, reutilizada em todas as páginas. Alguns nom
 
 **Estrutura do card de post:** imagem 3:2 → badge da categoria (sobrepondo a borda da imagem) → título (até 3 linhas) → resumo (até 3 linhas) → data e tempo de leitura → "Leia mais".
 
+### Modais
+
+Todo modal do blog (compartilhar, política de privacidade, prévia da matéria, link do editor) fecha por um **X redondo** no canto superior direito (`.modal-close`, 44 × 44 px, `aria-label` descrevendo a ação). Ele fica preso ao topo enquanto o conteúdo rola, então está sempre visível. Não use botão de texto "Fechar" no topo; botões de ação no fim do modal (ex.: "Voltar ao blog", "Cancelar") continuam permitidos.
+
 ## 7. Onde a identidade aparece com mais força
 
 - **Páginas públicas** (listagem, post, busca, 404): hero verde-noite com halftone e arco, título com palavra manuscrita, faixas amarelas nos títulos de seção, destaque do PodJovens na listagem e chamada para o podcast no fim de cada post.
