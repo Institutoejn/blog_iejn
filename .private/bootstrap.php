@@ -205,44 +205,125 @@ function serve_media(string $key): never {
  $file=fopen($path,'rb');fseek($file,$start);$remaining=$end-$start+1;
  while ($remaining>0 && !feof($file)) {$chunk=fread($file,min(65536,$remaining));if($chunk===false || $chunk==='')break;echo $chunk;$remaining-=strlen($chunk);}fclose($file);exit;
 }
-// Imagem de prévia (Open Graph) para WhatsApp, LinkedIn e Facebook: 1200 × 630 px, JPEG leve,
-// recortada com foco um pouco acima do centro. Gerada uma vez e guardada em uploads/og/.
-// Se o servidor não conseguir gerar (GD ausente, formato sem suporte, memória), redireciona para a capa original.
+// Imagem de prévia (Open Graph) para LinkedIn, WhatsApp, Facebook e X: 1200 × 630 px, JPEG leve.
+// Segue o visual do card de feed do Instagram (share-cards.js): verde-noite, foto fundida ao fundo,
+// logo em formato adesivo, faixa amarela da categoria, título em Poppins 800, "Conhecimento que move"
+// em Yellowtail e o degradê amarelo → laranja na base. Gerada uma vez e guardada em uploads/og/.
+// Sem FreeType (texto), cai para a versão só com a foto; se nem isso der, redireciona para a capa original.
+const OG_CARD_VERSION='card-2';
 function og_source_path(string $image): ?string {
  if (preg_match('~^/media/([a-f0-9]{32}\.(?:jpg|png|webp|gif))$~D',$image,$m)) $path=__DIR__.'/uploads/'.$m[1];
  elseif (preg_match('~^/assets/([A-Za-z0-9._-]+\.(?:jpe?g|png|webp|gif))$~Di',$image,$m)) $path=dirname(__DIR__).'/assets/'.$m[1];
  else return null;
  return is_file($path) ? $path : null;
 }
+function og_fingerprint(array $p): string {
+ return hash('sha256',OG_CARD_VERSION.'|'.$p['slug'].'|'.$p['image'].'|'.$p['title'].'|'.($p['category'] ?? ''));
+}
 function og_image_url(array $p): string {
  if (!og_source_path((string)$p['image'])) return str_starts_with((string)$p['image'],'/') ? blog_canonical($p['image']) : (string)$p['image'];
- return blog_canonical('og/'.$p['slug'].'.jpg').'?v='.substr(hash('sha256',(string)$p['image']),0,10);
+ return blog_canonical('og/'.$p['slug'].'.jpg').'?v='.substr(og_fingerprint($p),0,10);
 }
-function og_render(string $source,string $target): bool {
- if (!function_exists('imagecreatetruecolor')) return false;
+function og_open_image(string $source) {
  $info=@getimagesize($source);if(!$info || $info[0]<1 || $info[1]<1 || $info[0]*$info[1]>40000000) return false;
  @ini_set('memory_limit','256M');
- $src=match($info[2]){IMAGETYPE_JPEG=>@imagecreatefromjpeg($source),IMAGETYPE_PNG=>@imagecreatefrompng($source),IMAGETYPE_WEBP=>function_exists('imagecreatefromwebp')?@imagecreatefromwebp($source):false,IMAGETYPE_GIF=>@imagecreatefromgif($source),default=>false};
- if (!$src) return false;
- [$w,$h]=[1200,630];[$sw,$sh]=[$info[0],$info[1]];
- $ratio=max($w/$sw,$h/$sh);$cw=(int)round($w/$ratio);$ch=(int)round($h/$ratio);
- $sx=(int)round(($sw-$cw)/2);$sy=(int)round(max(0,min($sh-$ch,($sh-$ch)*.4)));
- $dst=imagecreatetruecolor($w,$h);imagefill($dst,0,0,imagecolorallocate($dst,6,26,23));
- $ok=imagecopyresampled($dst,$src,0,0,$sx,$sy,$w,$h,$cw,$ch);imagedestroy($src);
- if (!$ok) {imagedestroy($dst);return false;}
+ return match($info[2]){IMAGETYPE_JPEG=>@imagecreatefromjpeg($source),IMAGETYPE_PNG=>@imagecreatefrompng($source),IMAGETYPE_WEBP=>function_exists('imagecreatefromwebp')?@imagecreatefromwebp($source):false,IMAGETYPE_GIF=>@imagecreatefromgif($source),default=>false};
+}
+// Copia a imagem em modo "cover" para a área (x,y,w,h), com foco um pouco acima do centro.
+function og_cover($dst,$src,int $x,int $y,int $w,int $h,float $focusY=.4): bool {
+ [$sw,$sh]=[imagesx($src),imagesy($src)];$ratio=max($w/$sw,$h/$sh);$cw=(int)round($w/$ratio);$ch=(int)round($h/$ratio);
+ $sx=(int)round(($sw-$cw)/2);$sy=(int)round(max(0,min($sh-$ch,($sh-$ch)*$focusY)));
+ return imagecopyresampled($dst,$src,$x,$y,$sx,$sy,$w,$h,$cw,$ch);
+}
+function og_save($dst,string $target): bool {
  if (!is_dir(dirname($target))) @mkdir(dirname($target),0750,true);
  $tmp=$target.'.'.bin2hex(random_bytes(4)).'.tmp';imageinterlace($dst,true);
- $ok=imagejpeg($dst,$tmp,82);imagedestroy($dst);
+ $ok=imagejpeg($dst,$tmp,84);imagedestroy($dst);
  if (!$ok || !@rename($tmp,$target)) {@unlink($tmp);return false;}
  @chmod($target,0640);return true;
 }
+// Versão antiga, só com a foto recortada: usada quando o servidor não tem FreeType.
+function og_render_photo(string $source,string $target): bool {
+ $src=og_open_image($source);if(!$src) return false;
+ $dst=imagecreatetruecolor(1200,630);imagefill($dst,0,0,imagecolorallocate($dst,6,26,23));
+ $ok=og_cover($dst,$src,0,0,1200,630);imagedestroy($src);
+ if (!$ok) {imagedestroy($dst);return false;}
+ return og_save($dst,$target);
+}
+// Medidas em pixels: o GD recebe pontos e usa 96 dpi.
+function og_pt(float $px): float {return $px*.75;}
+function og_text_width(string $font,float $px,string $text,float $spacing=0): float {
+ if ($spacing==0.0) {$b=imagettfbbox(og_pt($px),0,$font,$text);return $b[2]-$b[0];}
+ $w=0;foreach (mb_str_split($text) as $ch) {$b=imagettfbbox(og_pt($px),0,$font,$ch);$w+=$b[2]-$b[0]+$spacing;}return $w-$spacing;
+}
+function og_draw_text($img,string $font,float $px,int $x,int $baseline,int $color,string $text,float $spacing=0): void {
+ if ($spacing==0.0) {imagettftext($img,og_pt($px),0,$x,$baseline,$color,$font,$text);return;}
+ foreach (mb_str_split($text) as $ch) {imagettftext($img,og_pt($px),0,(int)round($x),$baseline,$color,$font,$ch);$b=imagettfbbox(og_pt($px),0,$font,$ch);$x+=$b[2]-$b[0]+$spacing;}
+}
+function og_wrap(string $font,float $px,string $text,int $width): array {
+ $rows=[];$line='';
+ foreach (preg_split('/\s+/u',trim($text)) as $word) {
+  $try=$line===''?$word:$line.' '.$word;
+  if ($line!=='' && og_text_width($font,$px,$try)>$width) {$rows[]=$line;$line=$word;} else $line=$try;
+ }
+ if ($line!=='') $rows[]=$line;return $rows;
+}
+function og_fit_title(string $font,string $title,int $width,int $height,int $max,int $min,int $maxLines): array {
+ for ($px=$max;$px>=$min;$px-=2) {
+  $rows=og_wrap($font,$px,$title,$width);$tooWide=false;
+  foreach ($rows as $r) if (og_text_width($font,$px,$r)>$width) $tooWide=true;
+  if (!$tooWide && count($rows)<=$maxLines && count($rows)*$px*1.1<=$height) return [$rows,$px];
+ }
+ $rows=og_wrap($font,$min,$title,$width);
+ if (count($rows)>$maxLines) {$rows=array_slice($rows,0,$maxLines);$last=$rows[$maxLines-1];while($last!=='' && og_text_width($font,$min,$last.'…')>$width)$last=preg_replace('/\s*\S+$/u','',$last);$rows[$maxLines-1]=($last!==''?$last:$rows[$maxLines-1]).'…';}
+ return [$rows,$min];
+}
+function og_render(string $source,string $target,array $p=[]): bool {
+ if (!function_exists('imagecreatetruecolor')) return false;
+ $fonts=__DIR__.'/fonts/';$bold=$fonts.'Poppins-ExtraBold.ttf';$semi=$fonts.'Poppins-SemiBold.ttf';$hand=$fonts.'Yellowtail-Regular.ttf';
+ if (!function_exists('imagettftext') || empty($p['title']) || !is_file($bold) || !is_file($semi) || !is_file($hand)) return og_render_photo($source,$target);
+ $src=og_open_image($source);if(!$src) return false;
+ [$W,$H,$PAD]=[1200,630,64];
+ $img=imagecreatetruecolor($W,$H);imagealphablending($img,true);
+ $noite=imagecolorallocate($img,6,26,23);imagefill($img,0,0,$noite);
+ // Foto à direita em sangria, fundida ao verde-noite pela esquerda e pela base (como o card de feed, em paisagem).
+ $photoX=440;if (!og_cover($img,$src,$photoX,0,$W-$photoX,$H)) {imagedestroy($src);imagedestroy($img);return false;}
+ imagedestroy($src);
+ $fade=380;
+ for ($i=0;$i<$fade;$i++) {$t=$i/$fade;$a=(int)round(127*($t*$t*(3-2*$t)));imageline($img,$photoX+$i,0,$photoX+$i,$H,imagecolorallocatealpha($img,6,26,23,$a));}
+ for ($y=0;$y<170;$y++) {$t=$y/170;imageline($img,$photoX,$H-1-$y,$W,$H-1-$y,imagecolorallocatealpha($img,6,26,23,(int)round(127*(.35+.65*$t))));}
+ for ($y=0;$y<150;$y++) {$t=$y/150;imageline($img,0,$y,$W,$y,imagecolorallocatealpha($img,6,26,23,(int)round(127-127*.45*(1-$t))));}
+ // Logo oficial em formato adesivo.
+ $logoFile=dirname(__DIR__).'/assets/logo-adesivo.png';$logo=is_file($logoFile)?@imagecreatefrompng($logoFile):false;
+ if ($logo) {$lh=104;$lw=(int)round(imagesx($logo)*$lh/imagesy($logo));imagecopyresampled($img,$logo,$PAD-10,34,0,0,$lw,$lh,imagesx($logo),imagesy($logo));imagedestroy($logo);}
+ // Rodapé: frase manuscrita + endereço, ancorados embaixo.
+ $amarelo=imagecolorallocate($img,253,211,31);$branco=imagecolorallocate($img,255,255,255);$claro=imagecolorallocate($img,184,199,193);
+ $footerBase=$H-46;
+ og_draw_text($img,$semi,19,$PAD,$footerBase,$claro,'Leia no Blog do EJN · escolajovensdenegocios.com/blog');
+ og_draw_text($img,$hand,38,$PAD,$footerBase-36,$amarelo,'Conhecimento que move');
+ // Título: maior tamanho que caiba na coluna de texto.
+ $textW=600;$titleBottom=$footerBase-36-38-30;$titleTop=34+104+26+44+20;
+ [$rows,$px]=og_fit_title($bold,(string)$p['title'],$textW,$titleBottom-$titleTop,58,34,4);
+ $lineH=(int)round($px*1.1);$titleH=count($rows)*$lineH;$y0=$titleBottom-$titleH;
+ foreach ($rows as $i=>$row) og_draw_text($img,$bold,$px,$PAD,(int)round($y0+$i*$lineH+$px*.86),$branco,$row);
+ // Categoria em faixa amarela logo acima do título.
+ $label=mb_strtoupper((string)($p['category_label'] ?? 'Blog do EJN'));$cpx=17;$sp=1.6;
+ while (og_text_width($bold,$cpx,$label,$sp)>$textW-40 && mb_strlen($label)>3) $label=rtrim(mb_substr($label,0,-2)).'…';
+ $stripH=40;$stripTop=$y0-20-$stripH;$lw=(int)round(og_text_width($bold,$cpx,$label,$sp))+36;
+ imagefilledrectangle($img,$PAD,$stripTop,$PAD+$lw,$stripTop+$stripH,$amarelo);
+ og_draw_text($img,$bold,$cpx,$PAD+18,$stripTop+(int)round($stripH/2+$cpx*.36),$noite,$label,$sp);
+ // Degradê amarelo → laranja na base.
+ for ($x=0;$x<$W;$x++) {$t=$x/$W;[$r,$g,$b]=$t<.55?[253+(245-253)*$t/.55,211+(165-211)*$t/.55,31+(36-31)*$t/.55]:[245+(232-245)*($t-.55)/.45,165+(137-165)*($t-.55)/.45,36+(26-36)*($t-.55)/.45];imageline($img,$x,$H-10,$x,$H,imagecolorallocate($img,(int)$r,(int)$g,(int)$b));}
+ return og_save($img,$target);
+}
 function serve_og_image(string $slug): never {
- $q=db()->prepare('SELECT image FROM iejn_posts WHERE slug=? AND published_at<=UTC_TIMESTAMP(6) LIMIT 1');$q->execute([$slug]);$image=$q->fetchColumn();
- if (!is_string($image)) {http_response_code(404);exit;}
- $source=og_source_path($image);
+ $q=db()->prepare('SELECT slug,title,image,category FROM iejn_posts WHERE slug=? AND published_at<=UTC_TIMESTAMP(6) LIMIT 1');$q->execute([$slug]);$p=$q->fetch(PDO::FETCH_ASSOC);
+ if (!$p || !is_string($p['image'])) {http_response_code(404);exit;}
+ $image=$p['image'];$source=og_source_path($image);
  if (!$source) {if(preg_match('~^https://~i',$image))redirect_external($image);http_response_code(404);exit;}
- $target=__DIR__.'/uploads/og/'.hash('sha256',$slug.'|'.$image).'.jpg';
- if (!is_file($target) && !og_render($source,$target)) {header('Cache-Control: public, max-age=3600');redirect(str_starts_with($image,'/')?$image:'/blog/',302);}
+ $p['category_label']=categories()[$p['category']]['label'] ?? 'Blog do EJN';
+ $target=__DIR__.'/uploads/og/'.og_fingerprint($p).'.jpg';
+ if (!is_file($target) && !og_render($source,$target,$p)) {header('Cache-Control: public, max-age=3600');redirect(str_starts_with($image,'/')?$image:'/blog/',302);}
  while (ob_get_level()>($GLOBALS['iejn_response_base'] ?? 0)) ob_end_clean();
  header('Content-Type: image/jpeg');header('Cache-Control: public, max-age=604800');header('Content-Length: '.filesize($target));
  if (($_SERVER['REQUEST_METHOD'] ?? '')!=='HEAD') readfile($target);

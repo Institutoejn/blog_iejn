@@ -160,7 +160,7 @@ legend{padding:0}
 /* ---------- 4. Cabeçalho e rodapé institucionais (espelham o site principal) ---------- */
 .site-header{background:var(--c-branco);border-bottom:1px solid var(--cor-borda);position:relative;z-index:20}
 .header-inner{display:flex;align-items:center;justify-content:space-between;gap:28px;min-height:96px}
-.brand{width:200px;flex-shrink:0}.brand img{width:200px;height:auto}
+.brand{width:200px;flex-shrink:0}.brand img{width:188px;height:auto}
 .site-header nav{display:flex;align-items:center;gap:8px;font:700 18px/20px var(--fonte-institucional);color:var(--c-verde-950)}
 .site-header nav>a,.site-header nav>.dropdown>summary{padding:8px 16px;white-space:nowrap;transition:color var(--duracao)}
 .site-header nav>a:hover,.site-header summary:hover{color:var(--c-verde-700);text-decoration:underline;text-decoration-color:var(--c-amarelo);text-decoration-thickness:3px;text-underline-offset:6px}
@@ -480,7 +480,7 @@ main{display:block}
 @media(max-width:1200px){
   .site-header nav{font-size:16px;gap:2px}
   .site-header nav>a,.site-header nav>.dropdown>summary{padding:8px 10px}
-  .brand,.brand img{width:170px}
+  .brand{width:170px}.brand img{width:160px}
   .header-inner>.donate{font-size:12px;padding:10px 12px}
   .footer-grid{grid-template-columns:280px 1fr 180px;gap:32px}
 }
@@ -529,7 +529,7 @@ main{display:block}
   .category-filters{flex-wrap:nowrap;overflow-x:auto;margin-inline:calc(-1 * var(--margem-lateral));padding:8px 56px 12px var(--margem-lateral);scroll-padding-inline:var(--margem-lateral);scrollbar-width:thin;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
   .category-filter{flex:none}
   .header-inner{min-height:72px;gap:12px}
-  .brand,.brand img{width:140px}
+  .brand{width:140px}.brand img{width:132px}
   .header-inner>.donate{font-size:11px;padding:8px 10px;min-height:40px;border-radius:2px 14px}
   .blog-grid{grid-template-columns:minmax(0,1fr);gap:var(--esp-5)}
   .r-signup-hero h1{max-width:none}
