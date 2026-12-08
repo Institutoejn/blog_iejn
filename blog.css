@@ -396,6 +396,13 @@ main{display:block}
 .article-end .back-link{margin:0}
 
 /* Diálogos (cards de compartilhamento, prévia e links do editor) */
+/* Botão de fechar padrão de todos os modais: X redondo no canto superior direito.
+   Fica preso ao topo enquanto o conteúdo do modal rola, então está sempre visível. */
+.modal-close{float:right;position:sticky;top:0;z-index:3;display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-6px -6px 8px 12px;padding:0;border:1.5px solid var(--cor-borda-campo);border-radius:50%;background:var(--c-branco);color:var(--c-verde-noite);cursor:pointer;box-shadow:var(--sombra-1);transition:background var(--duracao),color var(--duracao),border-color var(--duracao)}
+.modal-close svg{width:20px;height:20px}
+.modal-close:hover{background:var(--c-verde-noite);border-color:var(--c-verde-noite);color:var(--c-branco)}
+.modal-close:focus-visible{outline:none;box-shadow:var(--anel-foco)}
+:is(.share-dialog,.editor-dialog,.article-preview-dialog)>.modal-close{margin:-6px -6px 8px 12px}
 .share-dialog,.editor-dialog,.article-preview-dialog{width:min(760px,calc(100% - 24px));max-height:92dvh;padding:clamp(18px,4vw,32px);overflow:auto;border:0;border-top:6px solid var(--c-amarelo);border-radius:var(--raio-2);background:var(--c-branco);color:var(--cor-texto);box-shadow:0 24px 90px rgba(6,26,23,.35)}
 .share-dialog::backdrop,.editor-dialog::backdrop,.article-preview-dialog::backdrop{background:rgba(6,26,23,.8);backdrop-filter:blur(3px)}
 .dialog-heading{display:flex;align-items:start;justify-content:space-between;gap:16px}
@@ -408,7 +415,6 @@ main{display:block}
 .share-panel-status{font-size:var(--fs-pequeno);line-height:1.6}
 .copy-fallback{display:block;width:100%;min-height:90px}
 .article-preview-dialog{width:min(1060px,calc(100% - 24px))}
-.article-preview-dialog>button{position:sticky;top:0;z-index:2}
 .article-preview-content{padding:24px 0}
 
 /* 5.8 Inscrição no fim do artigo */
@@ -455,8 +461,7 @@ main{display:block}
 .r-privacy-heading{flex:none;display:flex;align-items:center;justify-content:space-between;gap:22px;padding:22px 30px;border-bottom:var(--borda);background:var(--cor-superficie)}
 .r-privacy-heading .r-kicker{font-size:var(--fs-legenda);margin:0 0 6px;font-weight:var(--peso-semi);text-transform:uppercase;letter-spacing:var(--tracking-caps)}
 .r-privacy-heading h2{font-size:var(--fs-h3);margin:0}
-.r-privacy-close{flex:none;min-height:44px;padding:10px 14px;border:1.5px solid var(--cor-primaria);border-radius:var(--raio-1);background:var(--c-branco);font-weight:var(--peso-semi);font-size:var(--fs-pequeno)}
-.r-privacy-close:hover{background:var(--cor-primaria);color:var(--c-branco)}
+.r-privacy-heading .modal-close{float:none;position:static;margin:0}
 .r-privacy-scroll{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:24px 30px}
 .r-privacy-body{font-size:var(--fs-pequeno);line-height:1.8;color:var(--cor-texto-corpo);overflow-wrap:anywhere}
 .r-privacy-body h2{font-size:var(--fs-h4);margin:28px 0 10px}
