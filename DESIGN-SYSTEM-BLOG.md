@@ -150,7 +150,7 @@ Cada componente tem uma classe só, reutilizada em todas as páginas. Alguns nom
 
 ### Modais
 
-Todo modal do blog (compartilhar, política de privacidade, prévia da matéria, link do editor) fecha por um **X redondo** no canto superior direito (`.modal-close`, 44 × 44 px, `aria-label` descrevendo a ação). Ele fica preso ao topo enquanto o conteúdo rola, então está sempre visível. Não use botão de texto "Fechar" no topo; botões de ação no fim do modal (ex.: "Voltar ao blog", "Cancelar") continuam permitidos.
+Todo modal do blog (compartilhar, política de privacidade, prévia da matéria, link do editor, cancelar/reativar a newsletter) fecha por um **X redondo** no canto superior direito (`.modal-close`, 44 × 44 px, `aria-label` descrevendo a ação). Ele fica preso ao topo enquanto o conteúdo rola, então está sempre visível. Não use botão de texto "Fechar" no topo; botões de ação no fim do modal (ex.: "Voltar ao blog", "Cancelar") continuam permitidos.
 
 ## 7. Onde a identidade aparece com mais força
 
