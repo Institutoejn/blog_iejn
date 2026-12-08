@@ -29,7 +29,7 @@ function readers_signup(bool $compact=false): string {
 <?php return ob_get_clean();
 }
 function r_page(string $title,string $body): string {
-    return document($title,'<main id="content" class="shell r-page"><a class="back-link" href="/blog/">← Voltar para o blog</a><p class="r-kicker">BLOG EJN · LEITORES</p><h1>'.e($title).'</h1>'.$body,'Gerencie sua inscrição no BLOG EJN.',r_url(),'<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">');
+    return document($title,'<main id="content" class="shell r-page"><a class="back-link" href="/blog/">← Voltar para o blog</a><p class="r-kicker">BLOG EJN · LEITORES</p><h1>'.e($title).'</h1>'.$body.'</main>','Gerencie sua inscrição no BLOG EJN.',r_url(),'<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">');
 }
 function r_privacy(): string {return r_page('Política de privacidade',r_privacy_body());}
 function r_preferences(array $s,string $token,string $message=''): string {

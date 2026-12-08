@@ -257,7 +257,12 @@ function update_managed_post(array $post): string {
         if($target!==null)@unlink($target);foreach($created as $file)@unlink($file);
         throw $error;
     }
+    // Tirado do ar antes de o e-mail sair: o envio fica para quando ele voltar ao ar.
+    if($schema&&$preparing&&$state==='publicado'&&function_exists('r_release_unsent_post')){
+        try{r_release_unsent_post((string)$post['id']);}catch(Throwable $e){error_log('IEJN Blog: newsletter do post tirado do ar não liberada ['.get_class($e).'] '.$e->getMessage());}
+    }
     $mail=newsletter_auto_on()?' Os assinantes recebem o e-mail automático alguns minutos depois de entrar no ar.':'';
+    if($mode==='agora'&&$mail!==''&&newsletter_already_sent((string)$post['id']))$mail=' Quem já recebeu este post por e-mail não recebe de novo.';
     return match($mode){
         'preparo'=>$state==='publicado'?'Post tirado do ar e devolvido para preparo. '.post_stage_saved_message($stage):($state==='agendado'?'Agendamento cancelado. '.post_stage_saved_message($stage):post_stage_saved_message($stage)),
         'agora'=>'Post publicado. Ele já aparece no blog.'.$mail,

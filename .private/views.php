@@ -154,6 +154,11 @@ function newsletter_auto_on(): bool {
  try {return function_exists('r_installed') && r_installed() && r_setting('automatic')==='1';}
  catch (Throwable) {return false;}
 }
+/** O post já foi visto pelo envio automático (e-mail enviado ou descartado antes da newsletter existir). */
+function newsletter_already_sent(string $postId): bool {
+ try {return function_exists('r_installed') && r_installed() && (bool)r_query('SELECT 1 FROM iejn_r_seen WHERE post_id=?',[$postId])->fetchColumn();}
+ catch (Throwable) {return false;}
+}
 /**
  * Caixa "Publicação" usada em /criar/ e na edição: preparo (rascunho, em revisão, pronto),
  * publicar agora ou agendar (horário de Brasília). Em post no ar: manter ou tirar do ar.
@@ -172,7 +177,7 @@ function publication_fieldset(?array $post=null,bool $submitted=false): string {
  $choice=$submitted?input('publicacao',16):$default;if(!in_array($choice,array_column($options,0),true))$choice=$default;
  $stage=$submitted?input('etapa',16):((string)($post['status'] ?? 'rascunho'));if(!in_array($stage,POST_PREPARING_STATES,true))$stage='rascunho';
  $when=$submitted?input('agendar_em',16):($state==='agendado'?(new DateTimeImmutable($post['createdAt']))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('Y-m-d\TH:i'):'');
- $min=(new DateTimeImmutable('now',new DateTimeZone('America/Sao_Paulo')))->modify('+5 minutes')->format('Y-m-d\TH:i');
+ $min=(new DateTimeImmutable('now',new DateTimeZone('America/Sao_Paulo')))->modify('+2 minutes')->format('Y-m-d\TH:i');
  $notes=$submitted?input('observacoes',2000):(string)($post['notes'] ?? '');
  $detail=match($state){
   'novo'=>'Novo post. Escolha abaixo se ele fica em preparo, entra no ar agora ou é agendado.',

@@ -49,7 +49,7 @@ function visible_everywhere(array $row,string $label): void {
 $hub=fn(string $method,string $path,array $json=[])=>(function() use($method,$path,$json){global $base;$ch=curl_init($base.$path);curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CUSTOMREQUEST=>$method,CURLOPT_HTTPHEADER=>['Authorization: Bearer '.config()['hub_api_token'],'Content-Type: application/json','Accept: application/json']]);if($json)curl_setopt($ch,CURLOPT_POSTFIELDS,json_encode($json));$body=(string)curl_exec($ch);$code=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);return ['code'=>$code,'json'=>json_decode($body,true)];})();
 
 $suffix=bin2hex(random_bytes(3));
-$titles=['rascunho'=>"Teste rascunho $suffix",'agendado'=>"Teste agendado $suffix",'agora'=>"Teste publicado agora $suffix",'hub'=>"Teste hub agendado $suffix"];
+$titles=['rascunho'=>"Teste rascunho $suffix",'agendado'=>"Teste agendado $suffix",'agora'=>"Teste publicado agora $suffix",'hub'=>"Teste hub agendado $suffix",'retirado'=>"Teste tirado do ar $suffix"];
 
 // ---------- Entrar ----------
 $login=http('GET','/entrar/');
@@ -149,6 +149,33 @@ $r=http('POST','/blog/gerenciar/',['csrf'=>$csrf,'action'=>'save','id'=>$draftRo
 $draftRow=row($titles['rascunho']);
 check($r['code']===200 && $draftRow['status']==='rascunho','Post no ar volta para rascunho ("tirar do ar")');
 hidden_everywhere($draftRow,'Post tirado do ar');
+
+// ---------- Tirado do ar antes de o e-mail sair ----------
+if ($readers) {
+ $r=$create(['titulo'=>$titles['retirado'],'categoria'=>'empreendedorismo','blocks'=>blocks($text),'publicacao'=>'agora','foto'=>cover()]);
+ $gone=row($titles['retirado']);
+ r_scan_future_posts(); // o Cron viu o post no ar e marcou o envio com a espera de alguns minutos
+ db()->prepare("UPDATE iejn_r_campaigns SET scheduled_at=UTC_TIMESTAMP() + INTERVAL 10 MINUTE WHERE JSON_UNQUOTE(JSON_EXTRACT(snapshot,'$[0].id'))=? AND expanded=0")->execute([$gone['id']]);
+ $edit=http('GET','/blog/gerenciar/?editar='.$gone['id'])['body'];preg_match('/name="revision" value="([a-f0-9]{64})"/',$edit,$rev);
+ http('POST','/blog/gerenciar/',['csrf'=>$csrf,'action'=>'save','id'=>$gone['id'],'revision'=>$rev[1] ?? '','titulo'=>$titles['retirado'],'resumo'=>'','categoria'=>'empreendedorismo','blocks'=>json_encode(array_values(article_blocks($gone['content']))),'publicacao'=>'preparo','etapa'=>'rascunho','ajax'=>'1','operation'=>bin2hex(random_bytes(16))],['Accept: application/json'],true,true);
+ $states=r_query("SELECT state FROM iejn_r_campaigns WHERE JSON_UNQUOTE(JSON_EXTRACT(snapshot,'$[0].id'))=?",[$gone['id']])->fetchAll(PDO::FETCH_COLUMN);
+ check($states===[] && !r_query('SELECT 1 FROM iejn_r_seen WHERE post_id=?',[$gone['id']])->fetchColumn(),'Post tirado do ar antes do envio: e-mail pendente descartado');
+ $gone=row($titles['retirado']);$edit=http('GET','/blog/gerenciar/?editar='.$gone['id'])['body'];preg_match('/name="revision" value="([a-f0-9]{64})"/',$edit,$rev);
+ $r=http('POST','/blog/gerenciar/',['csrf'=>$csrf,'action'=>'save','id'=>$gone['id'],'revision'=>$rev[1] ?? '','titulo'=>$titles['retirado'],'resumo'=>'','categoria'=>'empreendedorismo','blocks'=>json_encode(array_values(article_blocks($gone['content']))),'publicacao'=>'agora','ajax'=>'1','operation'=>bin2hex(random_bytes(16))],['Accept: application/json'],true,true);
+ r_scan_future_posts();
+ $states=r_query("SELECT state FROM iejn_r_campaigns WHERE JSON_UNQUOTE(JSON_EXTRACT(snapshot,'$[0].id'))=? ORDER BY created_at",[$gone['id']])->fetchAll(PDO::FETCH_COLUMN);
+ check($states===['approved'],'Ao voltar ao ar, o post ganha um novo envio aos assinantes');
+ check(str_contains((string)($r['json']['message'] ?? ''),'Os assinantes recebem'),'Aviso de publicação fala do e-mail que vai sair');
+ // Post que já foi enviado: tirar do ar e republicar não manda de novo
+ $sentPost=row($titles['agendado']);
+ $edit=http('GET','/blog/gerenciar/?editar='.$sentPost['id'])['body'];preg_match('/name="revision" value="([a-f0-9]{64})"/',$edit,$rev);
+ http('POST','/blog/gerenciar/',['csrf'=>$csrf,'action'=>'save','id'=>$sentPost['id'],'revision'=>$rev[1] ?? '','titulo'=>$titles['agendado'],'resumo'=>'','categoria'=>'empreendedorismo','blocks'=>json_encode(array_values(article_blocks($sentPost['content']))),'publicacao'=>'preparo','etapa'=>'rascunho','ajax'=>'1','operation'=>bin2hex(random_bytes(16))],['Accept: application/json'],true,true);
+ check((bool)r_query('SELECT 1 FROM iejn_r_seen WHERE post_id=?',[$sentPost['id']])->fetchColumn(),'Post já enviado e tirado do ar continua marcado como enviado');
+ $sentPost=row($titles['agendado']);$edit=http('GET','/blog/gerenciar/?editar='.$sentPost['id'])['body'];preg_match('/name="revision" value="([a-f0-9]{64})"/',$edit,$rev);
+ $r=http('POST','/blog/gerenciar/',['csrf'=>$csrf,'action'=>'save','id'=>$sentPost['id'],'revision'=>$rev[1] ?? '','titulo'=>$titles['agendado'],'resumo'=>'','categoria'=>'empreendedorismo','blocks'=>json_encode(array_values(article_blocks($sentPost['content']))),'publicacao'=>'agora','ajax'=>'1','operation'=>bin2hex(random_bytes(16))],['Accept: application/json'],true,true);
+ r_scan_future_posts();
+ check((int)r_query("SELECT COUNT(*) FROM iejn_r_campaigns WHERE JSON_UNQUOTE(JSON_EXTRACT(snapshot,'$[0].id'))=?",[$sentPost['id']])->fetchColumn()===1 && str_contains((string)($r['json']['message'] ?? ''),'não recebe de novo'),'Republicar post já enviado não manda e-mail de novo e avisa isso');
+}
 
 // ---------- Conflito de edição ----------
 $r=http('POST','/blog/gerenciar/',['csrf'=>$csrf,'action'=>'save','id'=>$draftRow['id'],'revision'=>$rev[1] ?? '','titulo'=>'x','categoria'=>'empreendedorismo','blocks'=>blocks($text),'publicacao'=>'preparo','ajax'=>'1','operation'=>bin2hex(random_bytes(16))],['Accept: application/json'],true,true);
