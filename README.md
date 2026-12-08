@@ -35,9 +35,10 @@ O módulo Blog do EJN Hub lê indicadores e publica posts por uma ponte protegid
 
 ## Histórico de mudanças
 
+- **Topo da listagem e faixa do PodJovens** (em revisão): hero mais baixo e enxuto no celular (primeiro post sobe de 2.770 para cerca de 1.990 px em 390 px de largura), hero em 2 colunas também no tablet, chips de categoria numa linha com rolagem no celular e faixa "Ouça o PodJovens" com link para os posts da categoria, sem repetir o título da seção.
 - **Ponte com o EJN Hub e medição de audiência** (em revisão): rotas `/api/hub/stats`, `/api/hub/subscribers` e `/api/hub/posts` com a chave `hub_api_token`; contagem própria de visualizações, visitantes únicos diários e "online agora" sem cookies; posts agendados (data futura) ficam fora da listagem, do sitemap e do envio por e-mail até a hora marcada.
 
-- **Ajustes de UX/UI, parte 1** (em revisão): botão "Fechar" do modal da política sem o "×", busca "Encontre uma publicação" com campos e botão na mesma altura e rótulos visíveis, layout mais largo (`--largura-max` 1400 px) com texto do post em 760 px. Auditoria e plano em `docs/ux/`.
+- **Ajustes de UX/UI, parte 1** (PR #5, mesclado em 06/12/2026): botão "Fechar" do modal da política sem o "×", busca "Encontre uma publicação" com campos e botão na mesma altura e rótulos visíveis, layout mais largo (`--largura-max` 1400 px) com texto do post em 760 px. Auditoria e plano em `docs/ux/`.
 - **Envio automático de novos posts por e-mail** (em revisão): e-mails no visual PodJovens com logo em PNG, lista de situação na tela de Leitores (configuração, senha, limites, DNS, cron), espera de 10 minutos e envio da versão atual quando o post é ajustado logo depois de publicado, link de cancelar válido por 2 anos.
 - **Redesign com a identidade PodJovens** (PR #2, mesclado em 06/12/2026): nova paleta verde-noite e amarelo, Poppins + Yellowtail, tokens centrais, 8 folhas de estilo antigas substituídas por 3, tabela no Gerenciar, destaque do PodJovens e contraste AA em todas as telas.
 - **Layout da administração** (PR #1, mesclado em 06/12/2026): abas e área de conteúdo em largura total.
