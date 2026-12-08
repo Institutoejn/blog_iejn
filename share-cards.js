@@ -49,20 +49,10 @@
   const lineH=Math.round(title.size*1.1),titleH=title.rows.length*lineH;
   const stripTop=footerTop-gapFooter-titleH-gapStrip-stripH;
   const photoBottom=Math.max(L.minPhoto,Math.min(L.maxPhoto,stripTop+170));
-  // Foto em sangria total, fundida ao verde-noite. Imagens muito horizontais (ex.: 16:9 ou artes com texto)
-  // não são cortadas: aparecem inteiras sobre uma versão desfocada delas mesmas.
-  const imgRatio=image.naturalWidth/image.naturalHeight,areaRatio=W/photoBottom;
-  if(imgRatio>areaRatio*1.18){
-   ctx.save();ctx.beginPath();ctx.rect(0,0,W,photoBottom);ctx.clip();ctx.filter='blur(40px) brightness(.72) saturate(1.2)';cover(ctx,image,-80,-80,W+160,photoBottom+160);ctx.restore();
-   const ih=Math.round(W*image.naturalHeight/image.naturalWidth),top=L.logoY+(story?150:120),bottom=photoBottom-170;
-   const y=Math.max(top,Math.round(top+(bottom-top-ih)/2));
-   // Bordas superior e inferior esmaecidas para a foto se fundir ao fundo desfocado.
-   const layer=document.createElement('canvas');layer.width=W;layer.height=ih;const lc=layer.getContext('2d');
-   lc.imageSmoothingEnabled=true;lc.imageSmoothingQuality='high';lc.drawImage(image,0,0,W,ih);
-   const fade=Math.min(200,ih*.25),mask=lc.createLinearGradient(0,0,0,ih);
-   mask.addColorStop(0,'rgba(0,0,0,0)');mask.addColorStop(fade/ih,'#000');mask.addColorStop(1-fade/ih,'#000');mask.addColorStop(1,'rgba(0,0,0,0)');
-   lc.globalCompositeOperation='destination-in';lc.fillStyle=mask;lc.fillRect(0,0,W,ih);ctx.drawImage(layer,0,y);
-  }else cover(ctx,image,0,0,W,photoBottom);
+  // Foto em sangria total: sempre preenche todo o topo do card (Stories ou feed), com foco um pouco acima
+  // do centro, e se funde ao verde-noite pelo degradê abaixo. Fotos horizontais são recortadas nas laterais
+  // em vez de aparecerem inteiras sobre uma versão desfocada, que deixava o topo fosco e com recorte visível.
+  cover(ctx,image,0,0,W,photoBottom,.35);
   let g=ctx.createLinearGradient(0,photoBottom-Math.round(photoBottom*.42),0,photoBottom);
   g.addColorStop(0,'rgba(6,26,23,0)');g.addColorStop(.6,'rgba(6,26,23,.72)');g.addColorStop(1,C.noite);ctx.fillStyle=g;ctx.fillRect(0,0,W,photoBottom+1);
   g=ctx.createLinearGradient(0,0,0,L.logoY+150);g.addColorStop(0,'rgba(6,26,23,.55)');g.addColorStop(1,'rgba(6,26,23,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,L.logoY+150);

@@ -35,6 +35,7 @@ O módulo Blog do EJN Hub lê indicadores e publica posts por uma ponte protegid
 
 ## Histórico de mudanças
 
+- **Foto preenchendo o topo dos cards** (08/12/2026): nos cards de Stories e feed a foto sempre preenche todo o topo e se funde ao degradê, sem a versão desfocada e o recorte que apareciam com fotos horizontais.
 - **X padrão para fechar modais** (em revisão): compartilhar, política de privacidade, prévia da matéria e link do editor fecham por um X redondo sempre visível no canto superior direito.
 - **Logo oficial do EJN Hub** (em revisão): cards, prévias de links, rodapé e e-mails passam a usar exatamente o arquivo oficial da logo adesivo; cabeçalho e favicon voltam ao padrão do site inteiro.
 - **Logo em formato adesivo e prévia do LinkedIn no visual do feed** (em revisão): logo com contorno branco arredondado (padrão do EJN Hub) no cabeçalho, rodapé, ícones, e-mails e cards de Stories e feed, sem a placa branca; a prévia dos links (`/og/{slug}.jpg`, usada por LinkedIn, WhatsApp, Facebook e X) passa a ser um card 1200 × 630 com foto, categoria, título e assinatura, no mesmo visual do card de feed; a página inicial do blog ganha prévia própria (`assets/og-blog.jpg`).
