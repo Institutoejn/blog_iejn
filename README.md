@@ -35,6 +35,7 @@ O módulo Blog do EJN Hub lê indicadores e publica posts por uma ponte protegid
 
 ## Histórico de mudanças
 
+- **Logo em formato adesivo e prévia do LinkedIn no visual do feed** (em revisão): logo com contorno branco arredondado (padrão do EJN Hub) no cabeçalho, rodapé, ícones, e-mails e cards de Stories e feed, sem a placa branca; a prévia dos links (`/og/{slug}.jpg`, usada por LinkedIn, WhatsApp, Facebook e X) passa a ser um card 1200 × 630 com foto, categoria, título e assinatura, no mesmo visual do card de feed; a página inicial do blog ganha prévia própria (`assets/og-blog.jpg`).
 - **Ponte com o EJN Hub e medição de audiência** (em revisão): rotas `/api/hub/stats`, `/api/hub/subscribers` e `/api/hub/posts` com a chave `hub_api_token`; contagem própria de visualizações, visitantes únicos diários e "online agora" sem cookies; posts agendados (data futura) ficam fora da listagem, do sitemap e do envio por e-mail até a hora marcada.
 
 - **Ajustes de UX/UI, parte 1** (em revisão): botão "Fechar" do modal da política sem o "×", busca "Encontre uma publicação" com campos e botão na mesma altura e rótulos visíveis, layout mais largo (`--largura-max` 1400 px) com texto do post em 760 px. Auditoria e plano em `docs/ux/`.
