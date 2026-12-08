@@ -37,7 +37,7 @@
   if(!data.title?.trim()||!data.image)throw Error('Informe o título e escolha uma capa para gerar os cards.');
   const story=format!=='feed',L=story?LAYOUT.story:LAYOUT.feed,W=1080,H=L.h;
   await Promise.all(['800 80px Poppins','600 28px Poppins','400 28px Poppins','48px Yellowtail'].map(f=>document.fonts.load(f).catch(()=>null)));
-  const [image,logo]=await Promise.all([loadImage(data.image),loadImage(base+'/assets/logo-adesivo.png?v=1').catch(()=>null)]);
+  const [image,logo]=await Promise.all([loadImage(data.image),loadImage(base+'/assets/logo-adesivo.png?v=2').catch(()=>null)]);
   const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d');if(!ctx)throw Error('Seu navegador não permite gerar o card.');
   ctx.fillStyle=C.noite;ctx.fillRect(0,0,W,H);
   // Rodapé: frase manuscrita da marca + endereço do blog.

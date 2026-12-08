@@ -9,14 +9,14 @@ declare(strict_types=1);
  */
 const R_MAIL_FONT="Poppins,'Segoe UI',Arial,Helvetica,sans-serif";
 function r_mail_layout(string $title,string $body,string $footer,string $kicker='Blog EJN',string $preheader=''): string {
-    $logo=r_asset_url('/assets/logo-email-adesivo.png');$font=R_MAIL_FONT;$home=blog_canonical();
+    $logo=r_asset_url('/assets/logo-email-adesivo.png?v=2');$font=R_MAIL_FONT;$home=blog_canonical();
     $hidden=$preheader!==''?'<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all">'.e($preheader).str_repeat('&#8199;&#65279;&#847; ',20).'</div>':'';
     return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>'.e($title).'</title></head>'
         .'<body style="margin:0;padding:0;background:#F6F7F3;color:#0B2621;font-family:'.$font.';-webkit-text-size-adjust:100%">'.$hidden
         .'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F6F7F3"><tr><td align="center" style="padding:24px 12px">'
         .'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #D7E0DC">'
         .'<tr><td style="height:6px;line-height:6px;font-size:0;background:#FDD31F">&nbsp;</td></tr>'
-        .'<tr><td style="padding:24px 28px 8px"><a href="'.e($home).'"><img src="'.e($logo).'" width="170" height="79" alt="Escola Jovens de Negócios" style="display:block;border:0;width:170px;height:auto"></a></td></tr>'
+        .'<tr><td style="padding:24px 28px 8px"><a href="'.e($home).'"><img src="'.e($logo).'" width="170" height="71" alt="Escola Jovens de Negócios" style="display:block;border:0;width:170px;height:auto"></a></td></tr>'
         .'<tr><td style="padding:16px 28px 8px"><p style="margin:0 0 14px"><span style="display:inline-block;background:#FDD31F;color:#061A17;font-family:'.$font.';font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px">'.e($kicker).'</span></p>'
         .'<h1 style="margin:0 0 18px;font-family:'.$font.';font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-.02em;color:#0B2621">'.e($title).'</h1>'.$body.'</td></tr>'
         .'<tr><td style="padding:22px 28px;background:#061A17;font-family:'.$font.';font-size:12px;line-height:1.7;color:#B8C7C1">'.$footer.'</td></tr>'

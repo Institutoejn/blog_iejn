@@ -210,7 +210,7 @@ function serve_media(string $key): never {
 // logo em formato adesivo, faixa amarela da categoria, título em Poppins 800, "Conhecimento que move"
 // em Yellowtail e o degradê amarelo → laranja na base. Gerada uma vez e guardada em uploads/og/.
 // Sem FreeType (texto), cai para a versão só com a foto; se nem isso der, redireciona para a capa original.
-const OG_CARD_VERSION='card-2';
+const OG_CARD_VERSION='card-3';
 function og_source_path(string $image): ?string {
  if (preg_match('~^/media/([a-f0-9]{32}\.(?:jpg|png|webp|gif))$~D',$image,$m)) $path=__DIR__.'/uploads/'.$m[1];
  elseif (preg_match('~^/assets/([A-Za-z0-9._-]+\.(?:jpe?g|png|webp|gif))$~Di',$image,$m)) $path=dirname(__DIR__).'/assets/'.$m[1];

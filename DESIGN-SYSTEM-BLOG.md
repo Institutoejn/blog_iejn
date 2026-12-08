@@ -118,17 +118,16 @@ O axe-core (regra `color-contrast`) não encontrou nenhuma falha nas 9 telas tes
 
 ### Logo em formato adesivo (padrão da marca desde 12/2026)
 
-A logo do EJN é sempre usada como **adesivo**: um contorno branco arredondado em volta de toda a marca (balões e texto), com uma sombra suave, igual à do EJN Hub. Não use mais a logo dentro de uma placa ou quadrado branco.
+A logo do EJN é usada como **adesivo**: o arquivo oficial do EJN Hub, com contorno branco em volta de toda a marca (balões e texto), usado exatamente como veio, sem borda, sombra ou placa extra. Não use mais a logo dentro de uma placa ou quadrado branco. Exceção: o **cabeçalho** e o **ícone do navegador** seguem o padrão do site inteiro (escolajovensdenegocios.com) e mantêm a logo institucional (`assets/logo.webp`, `ejn-icon-*`).
 
 | Arquivo | Uso |
 |---|---|
-| `assets/logo-adesivo.webp` | Cabeçalho e rodapé do site |
+| `assets/logo-adesivo.webp` | Rodapé do blog |
 | `assets/logo-adesivo.png` | Cards de compartilhamento (Stories e feed) e prévia `/og/{slug}.jpg` |
 | `assets/logo-email-adesivo.png` | Topo dos e-mails (PNG, porque o Outlook não lê WebP) |
-| `assets/ejn-icon-*.png`, `favicon.ico` | Ícone do navegador e do celular: só o símbolo dos balões, também com contorno |
 | `assets/og-blog.jpg` | Prévia da página inicial do blog ao compartilhar o link |
 
-O adesivo funciona em qualquer fundo: no escuro e sobre fotos o contorno branco destaca a marca; no claro, a sombra mostra o recorte. Não aplique outra borda, fundo ou sombra por cima.
+No escuro e sobre fotos o contorno branco destaca a marca. Não aplique outra borda, fundo ou sombra por cima.
 
 ## 6. Componentes
 

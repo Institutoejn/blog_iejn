@@ -35,6 +35,7 @@ O módulo Blog do EJN Hub lê indicadores e publica posts por uma ponte protegid
 
 ## Histórico de mudanças
 
+- **Logo oficial do EJN Hub** (em revisão): cards, prévias de links, rodapé e e-mails passam a usar exatamente o arquivo oficial da logo adesivo; cabeçalho e favicon voltam ao padrão do site inteiro.
 - **Logo em formato adesivo e prévia do LinkedIn no visual do feed** (em revisão): logo com contorno branco arredondado (padrão do EJN Hub) no cabeçalho, rodapé, ícones, e-mails e cards de Stories e feed, sem a placa branca; a prévia dos links (`/og/{slug}.jpg`, usada por LinkedIn, WhatsApp, Facebook e X) passa a ser um card 1200 × 630 com foto, categoria, título e assinatura, no mesmo visual do card de feed; a página inicial do blog ganha prévia própria (`assets/og-blog.jpg`).
 - **Topo da listagem e faixa do PodJovens** (em revisão): hero mais baixo e enxuto no celular (primeiro post sobe de 2.770 para cerca de 1.990 px em 390 px de largura), hero em 2 colunas também no tablet, chips de categoria numa linha com rolagem no celular e faixa "Ouça o PodJovens" com link para os posts da categoria, sem repetir o título da seção.
 - **Ponte com o EJN Hub e medição de audiência** (em revisão): rotas `/api/hub/stats`, `/api/hub/subscribers` e `/api/hub/posts` com a chave `hub_api_token`; contagem própria de visualizações, visitantes únicos diários e "online agora" sem cookies; posts agendados (data futura) ficam fora da listagem, do sitemap e do envio por e-mail até a hora marcada.
