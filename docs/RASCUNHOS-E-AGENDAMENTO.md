@@ -29,6 +29,8 @@ Não há tarefa nova no servidor. O Cron que já roda a cada 5 minutos (`.privat
 - rascunhos nunca disparam e-mail;
 - o agendado dispara quando a hora chega (até 5 minutos de espera do Cron + `automatic_delay_minutes`, padrão 10);
 - "Publicar agora" um rascunho dispara normalmente, pois a data de publicação passa a ser o momento da publicação.
+- Tirar do ar durante a espera, antes de o e-mail sair: o envio pendente é descartado e sai quando o post voltar ao ar (`r_release_unsent_post`). Se o e-mail já saiu, republicar não manda de novo, e o aviso diz isso.
+- Teste em tempo real (08/12/2026, banco igual ao do ar): post agendado pelo painel para 01:21 entrou no ar 01:21, o Cron o viu às 01:21:55 e os e-mails saíram às 01:23:55 (espera configurada de 2 minutos no teste; no ar é 10).
 
 ## Banco de dados (migração)
 

@@ -289,7 +289,7 @@ function save_post(): never {
   throw $ex;
  }
  $row=['id'=>$id,'slug'=>$slug,'status'=>$draft?$stage:'publicado'];if($mode==='agendar')$row['scheduled']=true;
- $_SESSION['management_notice']=$draft?post_stage_saved_message($stage):($mode==='agendar'?'Publicação agendada para '.$when->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('d/m/Y \à\s H:i').' (horário de Brasília). Até lá ela não aparece no blog.':'');
+ $_SESSION['management_notice']=$draft?post_stage_saved_message($stage):($mode==='agendar'?'Publicação agendada para '.$when->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('d/m/Y \à\s H:i').' (horário de Brasília). Até lá ela não aparece no blog.'.(newsletter_auto_on()?' Os assinantes recebem o e-mail automático alguns minutos depois de entrar no ar.':''):'');
  if ($mode==='agora') unset($_SESSION['management_notice']);
  $answer($row,201);
 }

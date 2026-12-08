@@ -271,6 +271,27 @@ function r_provider_events(string $channel,array $events): void {
         }catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
     }
 }
+/**
+ * Post tirado do ar antes de o e-mail automático sair: descarta o envio pendente e libera o post
+ * para ser tratado como novo quando voltar ao ar. Se algum e-mail dele já saiu (campanha expandida,
+ * concluída ou já agrupada no resumo diário), nada muda: quem recebeu não recebe outro.
+ * Post sem campanha nenhuma (anterior à newsletter) também não muda, para não disparar e-mail antigo.
+ */
+function r_release_unsent_post(string $postId): bool {
+    if(!r_installed())return false;
+    db()->beginTransaction();
+    try {
+        $campaigns=r_query("SELECT id,state,expanded,parent_id,approved_by FROM iejn_r_campaigns WHERE kind IN ('each','digest_item') AND JSON_UNQUOTE(JSON_EXTRACT(snapshot,'$[0].id'))=? FOR UPDATE",[$postId])->fetchAll();
+        $sent=array_filter($campaigns,fn($c)=>(int)$c['expanded']===1||$c['state']==='completed'||$c['parent_id']!==null||!str_starts_with((string)$c['approved_by'],'system:automatic'));
+        if(!$campaigns||$sent){db()->commit();return false;}
+        // Nenhuma dessas campanhas chegou a gerar e-mails (não foram expandidas). Apagar libera a
+        // chave da campanha, para que a volta ao ar crie um envio novo com a versão atual do post.
+        foreach($campaigns as $c){r_query("DELETE FROM iejn_r_queue WHERE campaign_id=? AND state IN ('pending','cancelled')",[$c['id']]);r_query('DELETE FROM iejn_r_campaigns WHERE id=?',[$c['id']]);}
+        r_query('DELETE FROM iejn_r_seen WHERE post_id=?',[$postId]);
+        r_audit('campaign_released',$postId,'Post tirado do ar antes do envio; o e-mail sai quando ele voltar ao ar.','system:automatic');
+        db()->commit();return true;
+    }catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
+}
 function r_retention(): void {
     $c=r_config()['retention'];$pending=max(1,(int)$c['pending_days']);$history=max(1,(int)$c['history_days']);$audit=max(1,(int)$c['audit_days']);$suppression=max($history,(int)($c['suppression_days'] ?? 730));
     r_query("DELETE FROM iejn_r_subscribers WHERE state='pending' AND consent_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL $pending DAY)");
