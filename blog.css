@@ -454,6 +454,22 @@ main{display:block}
 .r-settings-form .r-field{margin-bottom:0}
 .r-settings-form .r-button{justify-self:start}
 
+/* Modal da inscrição (cancelar / reativar), aberto pelos links dos e-mails */
+.r-sub-dialog{position:fixed;inset:0;z-index:1000;margin:auto;width:min(520px,calc(100% - 24px));height:fit-content;max-height:calc(100dvh - 24px);overflow:auto;padding:clamp(22px,5vw,36px);border:0;border-top:6px solid var(--c-amarelo);border-radius:var(--raio-2);background:var(--c-branco);color:var(--cor-texto);box-shadow:0 0 0 100vmax rgba(6,26,23,.82),0 28px 90px rgba(0,0,0,.35)}
+.r-sub-dialog::backdrop{background:transparent}
+.r-sub-dialog .modal-close{margin:-10px -10px 0 12px}
+.r-sub-icon{display:grid;place-items:center;width:56px;height:56px;margin:0 0 18px;border-radius:50%;background:var(--c-verde-noite);color:var(--c-amarelo)}
+.r-sub-icon svg{width:28px;height:28px}
+.r-sub-alert .r-sub-icon{background:var(--cor-erro-fundo);color:var(--cor-erro)}
+.r-sub-dialog .r-kicker{margin:0 0 10px}
+.r-sub-dialog h2{font-size:var(--fs-h3);line-height:1.2;margin:0 0 14px;overflow-wrap:anywhere}
+.r-sub-dialog p{color:var(--cor-texto-corpo);line-height:1.7;margin:0 0 10px}
+.r-sub-dialog p a{text-decoration:underline;text-underline-offset:3px}
+.r-sub-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.r-sub-actions form{display:contents}
+@media (max-width:520px){.r-sub-actions{flex-direction:column}.r-sub-actions .r-button{width:100%}}
+body:has(.r-sub-dialog[open]){overflow:hidden}
+
 /* Política de privacidade em diálogo */
 .r-privacy-dialog{padding:0;width:min(900px,calc(100% - 32px));max-height:calc(100dvh - 40px);border:0;border-top:6px solid var(--c-amarelo);border-radius:var(--raio-2);background:var(--c-branco);color:var(--cor-texto);box-shadow:0 28px 90px rgba(0,0,0,.35)}
 .r-privacy-dialog[open]{display:flex;flex-direction:column}

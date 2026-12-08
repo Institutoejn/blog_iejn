@@ -53,6 +53,7 @@ function readers_endpoints(string $path,string $method): void {
             if(!r_public_ready())throw new RuntimeException('Inscrições indisponíveis.');
             if(!csrf_valid()){if($json)json_response(['ok'=>false,'message'=>'Sua sessão expirou. Recarregue a página e tente novamente.'],403);http_response_code(403);echo r_page('Sessão expirada','<p>Recarregue o formulário para tentar novamente.</p>');exit;}
             if(input('website',200)!=='')throw new InvalidArgumentException('Não foi possível validar esta solicitação.');
+            if(($stampError=r_form_stamp_error(input('started',60)))!==null)throw new InvalidArgumentException($stampError);
             $source=in_array(input('source',16),['article','listing'],true)?input('source',16):'listing';
             $result=r_subscribe($_POST,$source);
             if($json)json_response($result,202);
@@ -78,7 +79,7 @@ function readers_endpoints(string $path,string $method): void {
         if($method==='POST'){
             if(!csrf_valid()){http_response_code(403);echo r_page('Sessão expirada','<p>Reabra o link de preferências e tente novamente.</p>');exit;}
             if(input('action',20)==='unsubscribe'){
-                r_end_subscription($s['id']);echo r_page('Inscrição cancelada','<p>Este canal foi descadastrado. Os envios ainda pendentes foram bloqueados.</p>');exit;
+                r_end_subscription($s['id'],'unsubscribed','reader_request',true);echo r_page('Inscrição cancelada','<p>Você não vai mais receber os novos posts. Enviamos um e-mail confirmando o cancelamento.</p>');exit;
             }
             $frequency=$s['channel']==='email'?input('frequency',16):'daily';
             if(!in_array($frequency,['each','daily'],true)||$s['state']!=='active'){http_response_code(422);$notice='Não foi possível alterar esta preferência.';}
@@ -93,14 +94,40 @@ function readers_endpoints(string $path,string $method): void {
         echo r_preferences($s,$token,$notice);exit;
     }
     if($path==='/leitores/cancelar'){
-        $s=r_verify_link($token,'unsubscribe');if(!$s){http_response_code(410);echo r_page('Link indisponível','<p>Este link já foi utilizado ou expirou. <a href="/leitores/acesso/">Solicite um novo acesso.</a></p>');exit;}
+        // Link do rodapé dos e-mails: abre um modal sobre o próprio blog. O GET nunca cancela,
+        // porque antivírus e filtros de e-mail abrem os links sozinhos; é preciso tocar em "Sim, cancelar".
+        $s=r_verify_link($token,'unsubscribe',false);
         if($method==='POST'){
             $oneClick=($_POST['List-Unsubscribe'] ?? '')==='One-Click';
-            if(!$oneClick&&!csrf_valid()){http_response_code(403);exit;}
-            r_end_subscription($s['id']);if($oneClick){http_response_code(204);exit;}
-            echo r_page('Inscrição cancelada','<p>Você não receberá os próximos envios deste canal. A fila pendente também foi bloqueada.</p>');exit;
+            if($oneClick){
+                // RFC 8058 (botão "Cancelar inscrição" do Gmail): cancela sem tela e sem e-mail extra.
+                if(!$s){http_response_code(410);exit;}
+                if(in_array($s['state'],['active','pending'],true))r_end_subscription($s['id'],'unsubscribed','one_click');
+                http_response_code(204);exit;
+            }
+            if(!$s)r_modal_exit(r_modal_invalid(),410);
+            if(!csrf_valid())r_modal_exit(r_modal_expired(),403);
+            if(in_array($s['state'],['active','pending'],true))r_end_subscription($s['id'],'unsubscribed','reader_request',true);
+            $s=r_subscriber($s['id']);
+            r_modal_exit(r_modal_cancelled($s,true));
         }
-        echo r_page('Cancelar este canal','<p>Cancelar a inscrição de '.e(r_mask($s['contact'],$s['channel'])).'?</p><form method="post" action="/leitores/cancelar/">'.csrf_input().'<input type="hidden" name="token" value="'.e($token).'"><button class="r-button" type="submit">Confirmar cancelamento</button></form>');exit;
+        if(!$s)r_modal_exit(r_modal_invalid(),410);
+        if($s['state']==='suppressed')r_modal_exit(r_modal_suppressed());
+        if($s['state']==='unsubscribed')r_modal_exit(r_modal_cancelled($s,false));
+        r_modal_exit(r_modal_confirm_cancel($s,$token));
+    }
+    if($path==='/leitores/reativar'){
+        $s=r_verify_link($token,'reactivate');
+        if(!$s)r_modal_exit(r_modal_invalid(true),410);
+        if($method==='POST'){
+            if(!csrf_valid())r_modal_exit(r_modal_expired(),403);
+            try{$s=r_reactivate($s['id'],'reader');}
+            catch(DomainException){r_modal_exit(r_modal_suppressed());}
+            r_modal_exit(r_modal_reactivated($s));
+        }
+        if($s['state']==='active')r_modal_exit(r_modal_reactivated($s,false));
+        if($s['state']==='suppressed')r_modal_exit(r_modal_suppressed());
+        r_modal_exit(r_modal_confirm_reactivate($s,$token));
     }
     if($path==='/leitores/acesso'){
         $notice='';

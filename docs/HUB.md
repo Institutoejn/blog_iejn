@@ -18,7 +18,9 @@ A chave pode ir em `Authorization: Bearer …` ou em `X-Hub-Token: …` (a Hosti
 | Rota | O que faz |
 |---|---|
 | `GET /api/hub/stats` | Posts publicados, agendados, por categoria e por mês; assinantes por situação; audiência (visualizações, visitantes únicos diários, online agora, últimos 30 dias, posts mais vistos) e categorias. |
-| `GET /api/hub/subscribers` | Assinantes do canal e-mail (e-mail, situação, frequência, datas). Dado pessoal: o Hub só mostra a quem tem o módulo Blog. |
+| `GET /api/hub/subscribers` | Assinantes do canal e-mail: `id`, `email` (null se apagado pela rotina de privacidade), `state`, `frequency`, `source`, `createdAt`, `confirmedAt` (ativação), `endedAt`, `endReason`, `updatedAt`, `canCancel`, `canReactivate`. `?since=ISO` devolve só os criados depois da data e `newCount`. Dado pessoal: o Hub só mostra a quem tem o módulo Blog. |
+| `POST /api/hub/subscribers/{id}/cancel` | Cancela a inscrição. Corpo JSON opcional: `{"notify":true,"actor":"Nome"}`. Com `notify` (padrão), a pessoa recebe o e-mail de cancelamento. Responde `{ok, changed, notified, item}`; 409 `SUPPRESSED` se o endereço já está bloqueado. |
+| `POST /api/hub/subscribers/{id}/reactivate` | Reativa uma inscrição cancelada (ou um pendente do fluxo antigo). Mesmo corpo e resposta. Com `notify`, a pessoa recebe o e-mail "inscrição reativada". 409 `SUPPRESSED` (falha de entrega ou reclamação) ou `CONTACT_ERASED` (endereço já apagado). |
 | `POST /api/hub/posts` | Cria um post a partir do Hub (JSON: `submissionId` 32 hex, `title`, `subtitle`, `category`, `contentHtml`, `coverBase64`, `publishAt` opcional). Mesmas regras do formulário `/criar/`: HTML passa pelo `editorial_html`, capa até 3 MB. Repetir o mesmo `submissionId` devolve o post já criado. |
 
 ## Agendamento
@@ -33,3 +35,11 @@ A chave pode ir em `Authorization: Bearer …` ou em `X-Hub-Token: …` (a Hosti
 - "Online agora" = visitantes com sinal nos últimos 5 minutos. O `metrics.js` envia um sinal a cada 60 s enquanto a aba está visível.
 - Limpeza automática: presença com mais de 1 dia e visitantes com mais de 90 dias. As contagens diárias ficam.
 - A medição começa no dia da publicação desta versão; não existe histórico anterior.
+
+## Inscrição direta (desde 08/12/2026)
+
+- Sem confirmação dupla: o formulário ativa o e-mail na hora (`state=active`) e envia um único e-mail de boas-vindas.
+- Situações: `active` (recebe), `unsubscribed` (cancelado, pode reativar), `suppressed` (falha permanente ou reclamação, não reativa), `pending` (só inscrições antigas que nunca confirmaram, ou quando o envio está desligado; a rotina diária apaga depois de 30 dias).
+- `endReason`: `reader_request` (pelo modal do e-mail), `one_click` (botão do Gmail), `team_request` (Hub ou administração), `bounced`, `complained`, `permanent_failure`.
+- Os e-mails de boas-vindas e de cancelamento têm limite de 2 por endereço a cada 24 h; por isso `notified` pode vir `false`.
+- Proteções contra robôs: honeypot, tempo mínimo de 2 s no formulário, 8 tentativas por IP a cada 15 min, 4 por endereço por hora e 40 inscrições novas por hora no total (`signup_hourly_limit` no readers-config).

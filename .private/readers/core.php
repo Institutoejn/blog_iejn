@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const R_CONSENT_VERSION='blog-ejn-2027-email-v2';
+const R_CONSENT_VERSION='blog-ejn-2027-email-v3';
 const R_CONSENT_EMAIL='Quero receber as novas matérias por e-mail.';
 const R_CONSENT_WHATSAPP='Quero receber o resumo diário pelo WhatsApp, nos dias com publicações.';
 
@@ -102,11 +102,17 @@ function r_manage_token(array $s,string $purpose='preferences',int $days=90): st
     $data=$s['id'].'.'.$s['generation'].'.'.(time()+$days*86400).'.'.$purpose;
     return $data.'.'.r_hash('link:'.$data);
 }
-function r_verify_link(string $token,string $purpose): ?array {
+/**
+ * Confere um link assinado. Por padrão o link morre quando a inscrição muda de geração
+ * (cancelar invalida os links antigos). O link de cancelar dos e-mails ignora a geração:
+ * precisa continuar funcionando em e-mails antigos, mesmo depois de cancelar e reativar.
+ */
+function r_verify_link(string $token,string $purpose,bool $sameGeneration=true): ?array {
     if(!preg_match('/^([a-f0-9]{32})\.(\d+)\.(\d+)\.([a-z]+)\.([a-f0-9]{64})$/D',$token,$m)||$m[4]!==$purpose||(int)$m[3]<time())return null;
     $body=implode('.',array_slice($m,1,4));
     if(!hash_equals(r_hash('link:'.$body),$m[5]))return null;
-    $s=r_subscriber($m[1]);return $s&&(int)$s['generation']===(int)$m[2] ? $s : null;
+    $s=r_subscriber($m[1]);if(!$s)return null;
+    return !$sameGeneration||(int)$s['generation']===(int)$m[2] ? $s : null;
 }
 function r_url(string $path=''): string {return blog_canonical('leitores/'.ltrim($path,'/'));}
 function r_asset_url(string $path): string {

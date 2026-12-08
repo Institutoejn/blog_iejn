@@ -24,65 +24,85 @@ function r_challenge(array $s,string $purpose='confirm'): ?string {
     r_audit('confirmation_requested',$s['id'],$purpose,'reader');
     return $token;
 }
+/**
+ * Inscrição direta (desde 08/12/2026): sem confirmação dupla. O endereço fica ativo na hora
+ * e recebe um único e-mail de boas-vindas, com o link de cancelar no rodapé.
+ * Proteções leves no lugar da confirmação: honeypot, tempo mínimo de preenchimento,
+ * limites por IP, por endereço e global, e no máximo 2 boas-vindas por endereço em 24 h.
+ */
 function r_subscribe(array $input,string $source): array {
     if(($input['choose_whatsapp'] ?? '')==='1')throw new InvalidArgumentException('Esta versão recebe inscrições somente por e-mail.');
-    $channels=[];
-    foreach(['email'] as $channel)if(($input['choose_'.$channel] ?? '')==='1'){
-        $value=$input[$channel] ?? '';
-        if(!is_string($value))throw new InvalidArgumentException('Confira os contatos informados.');
-        $channels[$channel]=$channel==='email'?r_email($value):r_phone($value);
-    }
-    if(!$channels)throw new InvalidArgumentException('Escolha pelo menos um canal para receber.');
-    $waToken=bin2hex(random_bytes(32));$live=[];
-    foreach($channels as $channel=>$contact)$live[$channel]=r_channel_live($channel);
+    if(($input['choose_email'] ?? '')!=='1')throw new InvalidArgumentException('Marque a autorização para receber as matérias por e-mail.');
+    $value=$input['email'] ?? '';
+    if(!is_string($value))throw new InvalidArgumentException('Confira o e-mail informado.');
+    $contact=r_email($value);$live=r_channel_live('email');
     if(r_limit('ip:'.($_SERVER['REMOTE_ADDR'] ?? 'unknown'),8))throw new OverflowException('Muitas tentativas. Aguarde 15 minutos.');
-    foreach($channels as $channel=>$contact)if(r_limit('contact:'.$channel.':'.$contact,4,3600)){
-        // Resposta idêntica, sem revelar existência nem provocar novos envios.
-        return r_signup_result($channels,$live,$waToken);
-    }
+    // Resposta idêntica, sem revelar se o endereço já existe nem provocar novos envios.
+    if(r_limit('contact:email:'.$contact,4,3600))return r_signup_result($live);
+    // Teto global: protege a cota diária da caixa de envio contra rajadas de robôs.
+    if(r_limit('signup-global',(int)(r_config()['signup_hourly_limit'] ?? 40),3600))throw new OverflowException('Recebemos muitas inscrições agora. Tente novamente em alguns minutos.');
     db()->beginTransaction();
     try {
-        foreach($channels as $channel=>$contact){
-            $tombstone='hmac:'.r_hash('tombstone:'.$channel.':'.$contact);
-            $old=r_query('SELECT * FROM iejn_r_subscribers WHERE channel=? AND contact IN (?,?) FOR UPDATE',[$channel,$contact,$tombstone])->fetch();
-            if(!$old){
-                $id=r_id();$now=r_now();
-                r_query('INSERT INTO iejn_r_subscribers (id,channel,contact,frequency,source,consent_version,consent_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)',[
-                    $id,$channel,$contact,$channel==='email'?'each':'daily',$source,R_CONSENT_VERSION,$now,$now,$now
-                ]);
-                $s=r_subscriber($id,true);
-                r_audit('consent_recorded',$id,json_encode(['version'=>R_CONSENT_VERSION,'text'=>$channel==='email'?R_CONSENT_EMAIL:R_CONSENT_WHATSAPP,'source'=>$source,'frequency'=>$s['frequency']],JSON_UNESCAPED_UNICODE),'reader');
-            } else {
-                $s=$old;
-                // Uma nova inscrição nunca reativa, nem altera preferências já confirmadas.
-                // Um contato cancelado só volta após nova confirmação de posse.
-                if($s['state']==='unsubscribed'&&!str_starts_with($s['contact'],'hmac:')){
-                    if(!$s['last_challenge_at']||strtotime($s['last_challenge_at'].' UTC')<=time()-900){
-                        r_query('UPDATE iejn_r_subscribers SET consent_version=?,consent_at=?,source=?,updated_at=? WHERE id=?',[R_CONSENT_VERSION,r_now(),$source,r_now(),$s['id']]);
-                        $s=r_subscriber($s['id'],true);
-                        r_audit('resubscription_requested',$s['id'],R_CONSENT_VERSION,'reader');
-                    }
-                }
-            }
-            if($live[$channel]&&$s['state']!=='active'&&$s['state']!=='suppressed'){
-                $token=r_challenge($s,'confirm');if($channel==='whatsapp'&&$token)$waToken=$token;
-            }
+        $tombstone='hmac:'.r_hash('tombstone:email:'.$contact);
+        $old=r_query('SELECT * FROM iejn_r_subscribers WHERE channel=? AND contact IN (?,?) FOR UPDATE',['email',$contact,$tombstone])->fetch();
+        $consent=json_encode(['version'=>R_CONSENT_VERSION,'text'=>R_CONSENT_EMAIL,'source'=>$source,'frequency'=>'each'],JSON_UNESCAPED_UNICODE);
+        if(!$old){
+            $id=r_id();$now=r_now();
+            r_query("INSERT INTO iejn_r_subscribers (id,channel,contact,state,frequency,source,consent_version,consent_at,confirmed_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",[
+                $id,'email',$contact,$live?'active':'pending','each',$source,R_CONSENT_VERSION,$now,$live?$now:null,$now,$now
+            ]);
+            r_audit('consent_recorded',$id,$consent,'reader');
+            if($live){r_audit('subscription_activated',$id,'Inscrição direta, sem confirmação dupla.','reader');r_queue_welcome(r_subscriber($id,true),$contact,false);}
+        } elseif($old['state']==='suppressed'){
+            // Falha permanente ou reclamação: nunca volta sozinho. Exige análise do Instituto.
+            r_audit('signup_blocked_suppressed',$old['id'],$source,'reader');
+        } elseif($old['state']!=='active'&&$live){
+            // Pendente do fluxo antigo, cancelado ou com contato pseudonimizado: a nova inscrição reativa.
+            r_query("UPDATE iejn_r_subscribers SET contact=?,state='active',confirmed_at=?,ended_at=NULL,end_reason=NULL,consent_version=?,consent_at=?,source=?,last_challenge_at=NULL,updated_at=? WHERE id=?",[
+                $contact,r_now(),R_CONSENT_VERSION,r_now(),$source,r_now(),$old['id']
+            ]);
+            r_audit('consent_recorded',$old['id'],$consent,'reader');
+            r_audit('subscription_reactivated',$old['id'],'Nova inscrição pelo formulário.','reader');
+            r_queue_welcome(r_subscriber($old['id'],true),$contact,$old['state']==='unsubscribed');
         }
+        // Já ativo: nada muda e nenhum e-mail sai.
         db()->commit();
     } catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
-    return r_signup_result($channels,$live,$waToken);
+    return r_signup_result($live);
 }
-function r_signup_result(array $channels,array $live,string $waToken): array {
-    $message='Solicitação registrada. ';
-    if(isset($channels['email']))$message.=$live['email']?'Se houver uma confirmação necessária, enviaremos um link válido por 24 horas ao e-mail informado. ':'E-mail em lista de interesse: os envios ainda não estão ativos. ';
-    if(isset($channels['whatsapp']))$message.=$live['whatsapp']?'Para confirmar seu WhatsApp, envie a mensagem de confirmação pelo botão abaixo. ':'WhatsApp em lista de interesse: os envios ainda não estão ativos. ';
-    $result=['ok'=>true,'state'=>'pending','message'=>trim($message)];
-    if(isset($channels['whatsapp'])&&$live['whatsapp']){
-        $link=r_provider('whatsapp')->confirmationLink('CONFIRMAR '.$waToken);
-        if(!preg_match('~^https://wa\.me/[1-9][0-9]{7,14}\?text=~D',$link))throw new RuntimeException('Link de confirmação do provedor inválido.');
-        $result['whatsapp_confirmation']=$link;
-    }
-    return $result;
+/** Chamado em transação. No máximo 2 boas-vindas por endereço a cada 24 h, para não virar canal de spam. */
+function r_queue_welcome(array $s,string $contact,bool $returning): bool {
+    if(r_limit('welcome:email:'.$contact,2,86400))return false;
+    r_enqueue('welcome:'.$s['id'].':'.$s['generation'].':'.r_id(),'welcome','email',$s['id'],null,(int)$s['generation'],['returning'=>$returning]);
+    return true;
+}
+function r_signup_result(bool $live): array {
+    return $live
+        ?['ok'=>true,'state'=>'active','message'=>'Pronto, inscrição feita! Enviamos um e-mail de boas-vindas. A partir de agora, cada novo post do blog chega na sua caixa de entrada.']
+        :['ok'=>true,'state'=>'pending','message'=>'E-mail na lista de interesse: os envios ainda não estão ativos.'];
+}
+/**
+ * Reativa uma inscrição cancelada (pelo leitor, pelo link do e-mail de cancelamento, ou pela equipe no Hub).
+ * Também ativa um pendente do fluxo antigo. Endereços suprimidos ou apagados não voltam.
+ * Devolve o estado final ou lança InvalidArgumentException com o motivo.
+ */
+function r_reactivate(string $id,string $actor,bool $notify=true): array {
+    $own=!db()->inTransaction();if($own)db()->beginTransaction();
+    try {
+        $s=r_subscriber($id,true);
+        if(!$s)throw new InvalidArgumentException('Inscrição não encontrada.');
+        if($s['state']==='suppressed')throw new DomainException('Este endereço foi bloqueado por falha permanente de entrega ou reclamação de spam e não pode ser reativado.');
+        if(str_starts_with($s['contact'],'hmac:'))throw new DomainException('O endereço desta inscrição já foi apagado pela rotina de privacidade. A pessoa precisa se inscrever de novo no blog.');
+        if($s['state']!=='active'){
+            $returning=$s['state']==='unsubscribed';
+            r_query("UPDATE iejn_r_subscribers SET state='active',confirmed_at=?,ended_at=NULL,end_reason=NULL,last_challenge_at=NULL,updated_at=? WHERE id=?",[r_now(),r_now(),$id]);
+            r_query('UPDATE iejn_r_tokens SET consumed_at=? WHERE subscriber_id=? AND consumed_at IS NULL',[r_now(),$id]);
+            r_audit('subscription_reactivated',$id,$actor==='reader'?'Reativada pelo leitor.':'Reativada pela equipe.',$actor);
+            $s=r_subscriber($id,true);
+            $s['_notified']=$notify&&r_channel_live('email')&&r_queue_welcome($s,$s['contact'],$returning);
+        }
+        if($own)db()->commit();return $s;
+    } catch(Throwable $e){if($own&&db()->inTransaction())db()->rollBack();throw $e;}
 }
 function r_confirm_token(string $token,?string $verifiedPhone=null): ?array {
     if(!preg_match('/^[a-f0-9]{64}$/D',$token))return null;
@@ -103,7 +123,9 @@ function r_confirm_token(string $token,?string $verifiedPhone=null): ?array {
         $s=r_subscriber($s['id']);db()->commit();return $s;
     } catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
 }
-function r_end_subscription(string $id,string $state='unsubscribed',string $reason='reader_request'): void {
+/** Devolve true se o e-mail de cancelamento entrou na fila. */
+function r_end_subscription(string $id,string $state='unsubscribed',string $reason='reader_request',bool $notify=false): bool {
+    $queued=false;
     if(!in_array($state,['unsubscribed','suppressed'],true))throw new InvalidArgumentException('Estado inválido.');
     $own=!db()->inTransaction();if($own)db()->beginTransaction();
     try {
@@ -111,12 +133,17 @@ function r_end_subscription(string $id,string $state='unsubscribed',string $reas
         if($s){
             // Supressão permanente não pode ser desfeita pelo descadastro comum.
             if($s['state']==='suppressed')$state='suppressed';
+            $wasActive=$s['state']==='active';
             r_query('UPDATE iejn_r_subscribers SET state=?,ended_at=?,end_reason=?,generation=generation+1,last_challenge_at=NULL,updated_at=? WHERE id=?',[$state,r_now(),$reason,r_now(),$id]);
             r_query("UPDATE iejn_r_queue SET state='cancelled',payload='',failure_code='contact_ineligible',updated_at=? WHERE subscriber_id=? AND state='pending'",[r_now(),$id]);
             r_query('UPDATE iejn_r_tokens SET consumed_at=? WHERE subscriber_id=? AND consumed_at IS NULL',[r_now(),$id]);
             r_audit($state,$id,$reason);
+            // E-mail de cancelamento: só quando alguém pediu (leitor ou equipe), nunca em falha de entrega.
+            if($notify&&$wasActive&&$state==='unsubscribed'&&!str_starts_with($s['contact'],'hmac:')&&r_channel_live('email')&&!r_limit('goodbye:email:'.$s['contact'],2,86400)){
+                r_enqueue('goodbye:'.$id.':'.((int)$s['generation']+1),'goodbye','email',$id,null,(int)$s['generation']+1,['by'=>$reason]);$queued=true;
+            }
         }
-        if($own)db()->commit();
+        if($own)db()->commit();return $queued;
     } catch(Throwable $e){if($own&&db()->inTransaction())db()->rollBack();throw $e;}
 }
 function r_request_access(string $channel,string $contact): void {
@@ -132,12 +159,5 @@ function r_request_access(string $channel,string $contact): void {
         db()->commit();
     }catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
 }
-function r_pending_confirmations(): void {
-    if(!r_channel_live('email'))return;
-    $rows=r_query("SELECT id FROM iejn_r_subscribers WHERE channel='email' AND state='pending' AND last_challenge_at IS NULL AND consent_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY) ORDER BY id LIMIT 25")->fetchAll();
-    foreach($rows as $row){
-        db()->beginTransaction();
-        try{$s=r_subscriber($row['id'],true);if($s&&$s['state']==='pending'&&$s['last_challenge_at']===null)r_challenge($s);db()->commit();}
-        catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
-    }
-}
+/** Desde a inscrição direta, não há mais e-mails de confirmação a reenviar. Mantida por compatibilidade. */
+function r_pending_confirmations(): void {}

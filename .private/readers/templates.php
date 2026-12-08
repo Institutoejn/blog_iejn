@@ -43,8 +43,30 @@ function r_template(string $kind,array $s,array $payload=[],array $items=[]): ar
         return ['subject'=>$title,'html'=>r_mail_layout($title,$body,'<p style="margin:0">Nenhum post será enviado sem a sua confirmação.</p>',$access?'Preferências':'Confirmação','Confirme seu e-mail para receber os novos posts.'),'text'=>"$title\n\n$url\n\nLink válido por 24 horas. Se não fez a solicitação, ignore.",'headers'=>[]];
     }
     if($kind==='welcome'){
-        $title='Você está no Blog EJN!';$body=r_mail_text('Inscrição confirmada. A partir de agora, cada novo post do blog chega aqui no seu e-mail: empreendedorismo, mercado de trabalho, tecnologia, oportunidades e histórias reais de jovens que fazem acontecer.').r_mail_button(blog_canonical(),'Explorar o blog');
-        return ['subject'=>'Bem-vindo ao Blog EJN','html'=>r_mail_layout($title,$body,$footer,'Boas-vindas','Sua inscrição no Blog EJN foi confirmada.'),'text'=>"Sua inscrição no Blog EJN foi confirmada. Cada novo post vai chegar no seu e-mail.\n".blog_canonical().$textFooter,'headers'=>$headers];
+        // Inscrição direta: este é o único e-mail enviado ao se cadastrar (ou ao reativar).
+        $returning=(bool)($payload['returning'] ?? false);
+        $title=$returning?'Que bom ter você de volta!':'Você está no Blog EJN!';
+        $intro=$returning
+            ?'Sua inscrição no Blog EJN foi reativada. A partir de agora, cada novo post publicado volta a chegar aqui no seu e-mail.'
+            :'Pronto, seu e-mail está cadastrado no Blog EJN. A partir de agora, todo post publicado chega aqui na sua caixa de entrada: empreendedorismo, mercado de trabalho, tecnologia, oportunidades e histórias reais de jovens que fazem acontecer.';
+        $body=r_mail_text(e($intro)).r_mail_button(blog_canonical(),'Explorar o blog')
+            .r_mail_text('<span style="font-size:14px">Não foi você que fez esta inscrição ou não quer mais receber? É só <a href="'.e($unsubscribe).'" style="color:#0B2621;font-weight:bold;text-decoration:underline">cancelar aqui</a>, com um clique.</span>');
+        $subject=$returning?'Sua inscrição no Blog EJN foi reativada':'Bem-vindo ao Blog EJN';
+        return ['subject'=>$subject,'html'=>r_mail_layout($title,$body,$footer,$returning?'Inscrição reativada':'Boas-vindas',$returning?'Você voltou a receber os novos posts do Blog EJN.':'Seu e-mail está cadastrado. Cada novo post vai chegar aqui.'),'text'=>"$title\n\n$intro\n\n".blog_canonical()."\n\nNão foi você? Cancele aqui: $unsubscribe".$textFooter,'headers'=>$headers];
+    }
+    if($kind==='goodbye'){
+        // Confirma o cancelamento. Não leva List-Unsubscribe: a pessoa já saiu da lista.
+        $reactivate=r_url('reativar/?token='.rawurlencode(r_manage_token($s,'reactivate',30)));
+        $byTeam=($payload['by'] ?? '')==='team_request';
+        $title='Inscrição cancelada';
+        $intro=$byTeam
+            ?'A inscrição deste e-mail no Blog EJN foi cancelada pela nossa equipe. Você não vai mais receber os novos posts por aqui.'
+            :'Pronto, sua inscrição no Blog EJN foi cancelada. Você não vai mais receber os novos posts por e-mail.';
+        $body=r_mail_text(e($intro)).r_mail_text('O blog continua aberto para você ler quando quiser. E se mudar de ideia, dá para voltar a receber com um clique:')
+            .r_mail_button($reactivate,'Reativar minha inscrição')
+            .r_mail_text('<span style="font-size:14px">O link de reativação vale por 30 dias. Depois disso, é só se inscrever de novo no blog.</span>');
+        $goodbyeFooter='<p style="margin:0 0 8px">Este é o último e-mail sobre esta inscrição. Nenhum post será enviado sem uma nova inscrição.</p><p style="margin:0">Instituto Escola Jovens de Negócios · São José do Rio Preto, SP</p>';
+        return ['subject'=>'Sua inscrição no Blog EJN foi cancelada','html'=>r_mail_layout($title,$body,$goodbyeFooter,'Cancelamento','Você não vai mais receber os novos posts do Blog EJN.'),'text'=>"$title\n\n$intro\n\nMudou de ideia? Reative em até 30 dias: $reactivate\n\nBlog EJN · Instituto Escola Jovens de Negócios",'headers'=>[]];
     }
     if($kind==='preferences'){
         $title='Escolha como receber o Blog EJN';$body=r_mail_text('Você controla a frequência e pode cancelar quando quiser.').r_mail_button($preferences,'Gerenciar preferências');

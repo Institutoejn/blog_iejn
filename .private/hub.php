@@ -4,7 +4,9 @@ declare(strict_types=1);
 // Só o servidor do Hub conhece a chave `hub_api_token` (config.php); ela nunca vai ao navegador.
 // Rotas:
 //   GET  /api/hub/stats        indicadores (posts, assinantes, audiência)
-//   GET  /api/hub/subscribers  lista de assinantes (dados pessoais: só para quem tem o módulo Blog no Hub)
+//   GET  /api/hub/subscribers  lista de assinantes (dados pessoais: só para quem tem o módulo Blog no Hub); ?since=ISO filtra os novos
+//   POST /api/hub/subscribers/{id}/cancel      cancela a inscrição (e-mail de cancelamento, salvo {"notify":false})
+//   POST /api/hub/subscribers/{id}/reactivate  reativa uma inscrição cancelada (e-mail de reativação, salvo {"notify":false})
 //   POST /api/hub/posts        publica ou agenda um post preparado no Hub (JSON)
 
 const HUB_MAX_JSON_BYTES = 6 * 1024 * 1024;
@@ -30,6 +32,7 @@ function hub_endpoints(string $path,string $method): void {
  $route=rtrim($path,'/');
  if ($route==='/api/hub/stats') {if($method!=='GET'){header('Allow: GET');json_response(['error'=>'Método não permitido.'],405);}json_response(hub_stats());}
  if ($route==='/api/hub/subscribers') {if($method!=='GET'){header('Allow: GET');json_response(['error'=>'Método não permitido.'],405);}json_response(hub_subscribers());}
+ if (preg_match('~^/api/hub/subscribers/([a-f0-9]{32})/(cancel|reactivate)$~D',$route,$m)) {if($method!=='POST'){header('Allow: POST');json_response(['error'=>'Método não permitido.'],405);}hub_subscriber_action($m[1],$m[2]);}
  if ($route==='/api/hub/posts') {if($method!=='POST'){header('Allow: POST');json_response(['error'=>'Método não permitido.'],405);}hub_create_post();}
  json_response(['error'=>'Rota do Hub não encontrada.','code'=>'ROUTE_NOT_FOUND'],404);
 }
@@ -127,17 +130,56 @@ function hub_stats(): array {
  ];
 }
 
+function hub_subscriber_item(array $r): array {
+ $erased=str_starts_with((string)$r['contact'],'hmac:');
+ return [
+  'id'=>$r['id'],'email'=>$erased?null:$r['contact'],'erased'=>$erased,'state'=>$r['state'],'frequency'=>$r['frequency'],'source'=>mb_substr((string)$r['source'],0,120),
+  'createdAt'=>hub_iso($r['created_at']),'confirmedAt'=>$r['confirmed_at']?hub_iso($r['confirmed_at']):null,'endedAt'=>$r['ended_at']?hub_iso($r['ended_at']):null,
+  'endReason'=>$r['end_reason'],'updatedAt'=>hub_iso($r['updated_at']),
+  'canCancel'=>in_array($r['state'],['active','pending'],true),
+  'canReactivate'=>in_array($r['state'],['unsubscribed','pending'],true)&&!$erased,
+ ];
+}
+/**
+ * Lista os assinantes de e-mail. `?since=2026-12-08T00:00:00Z` devolve só os criados depois dessa data
+ * (o Hub usa para o aviso "Novo usuário se cadastrou no blog"); `newCount` traz quantos são.
+ */
 function hub_subscribers(): array {
+ $since=is_string($_GET['since'] ?? null)?trim($_GET['since']):'';
+ $sinceUtc=null;
+ if ($since!=='') {
+  try {$sinceUtc=(new DateTimeImmutable($since))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');}
+  catch (Exception) {json_response(['error'=>'Parâmetro since inválido. Use ISO 8601, ex.: 2026-12-08T00:00:00Z.','code'=>'INVALID_SINCE'],400);}
+ }
  try {
-  $rows=db()->query("SELECT contact,state,frequency,source,created_at,confirmed_at,ended_at FROM iejn_r_subscribers WHERE channel='email' ORDER BY created_at DESC LIMIT 5000")->fetchAll();
+  $sql="SELECT id,contact,state,frequency,source,created_at,confirmed_at,ended_at,end_reason,updated_at FROM iejn_r_subscribers WHERE channel='email'".($sinceUtc?' AND created_at>?':'').' ORDER BY created_at DESC LIMIT 5000';
+  $q=db()->prepare($sql);$q->execute($sinceUtc?[$sinceUtc]:[]);$rows=$q->fetchAll();
  } catch (PDOException $ex) {
   if (($ex->errorInfo[0] ?? '')==='42S02') return ['available'=>false,'items'=>[]];
   throw $ex;
  }
- return ['available'=>true,'items'=>array_map(fn($r)=>[
-  'email'=>$r['contact'],'state'=>$r['state'],'frequency'=>$r['frequency'],'source'=>mb_substr((string)$r['source'],0,120),
-  'createdAt'=>hub_iso($r['created_at']),'confirmedAt'=>$r['confirmed_at']?hub_iso($r['confirmed_at']):null,'endedAt'=>$r['ended_at']?hub_iso($r['ended_at']):null,
- ],$rows)];
+ return ['available'=>true,'serverTime'=>(new DateTimeImmutable('now',new DateTimeZone('UTC')))->format(DATE_ATOM),'flow'=>'direct','newCount'=>$sinceUtc?count($rows):null,'items'=>array_map('hub_subscriber_item',$rows)];
+}
+/** POST /api/hub/subscribers/{id}/cancel | reactivate  — corpo JSON opcional: {"notify":true} */
+function hub_subscriber_action(string $id,string $action): never {
+ if (!function_exists('r_installed') || !r_installed()) json_response(['error'=>'O módulo de leitores não está instalado no blog.','code'=>'READERS_NOT_INSTALLED'],503);
+ $raw=(string)file_get_contents('php://input',false,null,0,4097);
+ $data=[];
+ if (trim($raw)!=='') {try {$data=json_decode($raw,true,4,JSON_THROW_ON_ERROR);} catch (JsonException) {json_response(['error'=>'JSON inválido.','code'=>'INVALID_JSON'],400);}}
+ $notify=!is_array($data) || !array_key_exists('notify',$data) || $data['notify']!==false;
+ $actor='hub';
+ if (is_array($data) && is_string($data['actor'] ?? null) && preg_match('/^[\p{L}\p{N} @._-]{1,40}$/u',$data['actor'])) $actor='hub:'.$data['actor'];
+ $s=r_subscriber($id);
+ if (!$s || $s['channel']!=='email') json_response(['error'=>'Inscrição não encontrada.','code'=>'NOT_FOUND'],404);
+ if ($action==='cancel') {
+  if ($s['state']==='suppressed') json_response(['error'=>'Este endereço já está bloqueado por falha de entrega ou reclamação.','code'=>'SUPPRESSED','item'=>hub_subscriber_item($s)],409);
+  $sent=false;
+  if (in_array($s['state'],['active','pending'],true)) {$sent=r_end_subscription($id,'unsubscribed','team_request',$notify);r_audit('hub_cancelled',$id,$sent?'Com e-mail de cancelamento.':'Sem e-mail.',$actor);}
+  json_response(['ok'=>true,'changed'=>in_array($s['state'],['active','pending'],true),'notified'=>$sent,'item'=>hub_subscriber_item(r_subscriber($id))]);
+ }
+ try {$r=r_reactivate($id,$actor,$notify);}
+ catch (DomainException $e) {json_response(['error'=>$e->getMessage(),'code'=>$s['state']==='suppressed'?'SUPPRESSED':'CONTACT_ERASED','item'=>hub_subscriber_item($s)],409);}
+ json_response(['ok'=>true,'changed'=>$s['state']!=='active','notified'=>(bool)($r['_notified'] ?? false),'item'=>hub_subscriber_item(r_subscriber($id))]);
 }
 
 function hub_json_body(): array {

@@ -35,6 +35,7 @@ O módulo Blog do EJN Hub lê indicadores e publica posts por uma ponte protegid
 
 ## Histórico de mudanças
 
+- **Newsletter sem confirmação dupla** (em revisão): a inscrição fica ativa na hora e sai um único e-mail de boas-vindas; o link "Cancelar inscrição" dos e-mails abre um modal no próprio blog (o cancelamento só acontece no toque em "Sim, cancelar", para filtros de e-mail não cancelarem sozinhos); depois sai um e-mail de cancelamento com botão para reativar em até 30 dias; o Hub ganha `POST /api/hub/subscribers/{id}/cancel` e `/reactivate` e o filtro `?since=`; proteções leves contra robôs (honeypot, tempo mínimo, limites por IP, por endereço e por hora). Política de privacidade atualizada (versão v3).
 - **Foto preenchendo o topo dos cards** (08/12/2026): nos cards de Stories e feed a foto sempre preenche todo o topo e se funde ao degradê, sem a versão desfocada e o recorte que apareciam com fotos horizontais.
 - **X padrão para fechar modais** (em revisão): compartilhar, política de privacidade, prévia da matéria e link do editor fecham por um X redondo sempre visível no canto superior direito.
 - **Logo oficial do EJN Hub** (em revisão): cards, prévias de links, rodapé e e-mails passam a usar exatamente o arquivo oficial da logo adesivo; cabeçalho e favicon voltam ao padrão do site inteiro.

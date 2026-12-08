@@ -173,7 +173,10 @@ function r_process_job(int $id): string {
                 // Renove somente após conseguir reservar capacidade, antes do primeiro envio.
                 $renewChallenge=$token&&!$token['consumed_at']&&$token['expires_at']<r_now()&&(int)$job['attempts']===0;
                 $eligible=$eligible&&$s['state']!=='suppressed'&&$token&&!$token['consumed_at']&&($token['expires_at']>=r_now()||$renewChallenge);
-            }else{$eligible=$eligible&&$s['state']==='active';}
+                // Inscrição direta: confirmações antigas que ainda estavam na fila não saem mais.
+                if(($payload['purpose'] ?? 'confirm')==='confirm')$eligible=false;
+            }elseif($job['kind']==='goodbye'){$eligible=$eligible&&$s['state']==='unsubscribed';}
+            else{$eligible=$eligible&&$s['state']==='active';}
             if($job['campaign_id']){
                 $campaign=r_query('SELECT * FROM iejn_r_campaigns WHERE id=? FOR UPDATE',[$job['campaign_id']])->fetch();
                 if($campaign&&$campaign['state']==='paused'){db()->rollBack();return 'skipped';}
@@ -204,7 +207,7 @@ function r_process_job(int $id): string {
         // Revalidação curta e lock do titular até a resposta: descadastro pendente
         // impede o envio; um envio já em curso pode ter sido aceito pelo operador.
         db()->beginTransaction();
-        if($s){$fresh=r_subscriber($s['id'],true);if(!$fresh||(int)$fresh['generation']!==(int)$s['generation']||$fresh['state']==='suppressed'||($job['kind']!=='confirm'&&$fresh['state']!=='active')){
+        if($s){$fresh=r_subscriber($s['id'],true);if(!$fresh||(int)$fresh['generation']!==(int)$s['generation']||$fresh['state']==='suppressed'||($job['kind']==='goodbye'?$fresh['state']!=='unsubscribed':($job['kind']!=='confirm'&&$fresh['state']!=='active'))){
             r_query("UPDATE iejn_r_queue SET state='cancelled',payload='',failure_code='contact_ineligible',updated_at=? WHERE id=?",[r_now(),$id]);db()->commit();return 'skipped';
         }}
         if($campaign){$freshCampaign=r_query('SELECT * FROM iejn_r_campaigns WHERE id=? FOR UPDATE',[$campaign['id']])->fetch();
