@@ -425,7 +425,19 @@ main{display:block}
 .carousel-nav{display:grid;place-items:center;width:48px;height:48px;border:1.5px solid var(--cor-primaria);border-radius:50%;background:var(--c-branco);color:var(--cor-primaria);font:800 28px/1 var(--fonte-corpo);cursor:pointer}
 .carousel-nav:hover:not(:disabled){background:var(--c-amarelo);border-color:var(--c-amarelo);color:var(--c-verde-noite)}
 .carousel-nav:disabled{opacity:.35;cursor:default}
-.carousel-counter{margin:8px 0 0;text-align:center;font-size:var(--fs-pequeno);color:var(--cor-texto-suave)}
+.carousel-counter-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin-top:10px}
+.carousel-counter{margin:0;text-align:center;font-size:var(--fs-pequeno);color:var(--cor-texto-suave)}
+/* Editor de enquadramento (share-cards.js: editFrame), aberto por cima do modal de compartilhar. */
+.frame-dialog{width:min(640px,calc(100% - 24px))}
+.frame-stage{display:grid;place-items:center;padding:12px;background:var(--cor-superficie);border-radius:var(--raio-2)}
+.frame-canvas{display:block;width:auto;max-width:100%;max-height:min(52dvh,620px);touch-action:none;cursor:grab;box-shadow:var(--sombra-2);user-select:none}
+.frame-canvas.is-dragging{cursor:grabbing}
+.frame-canvas:focus-visible{outline:none;box-shadow:var(--anel-foco)}
+.frame-zoom{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto 4.5ch;align-items:center;gap:10px;margin:16px 0 10px}
+.frame-zoom-label{font-size:var(--fs-pequeno);font-weight:var(--peso-semi)}
+.frame-zoom input[type=range]{width:100%;accent-color:var(--c-verde-950)}
+.frame-zoom-value{font-size:var(--fs-pequeno);font-variant-numeric:tabular-nums;text-align:right;color:var(--cor-texto-suave)}
+.frame-presets{margin:0 0 4px}
 .carousel-options{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 8px}
 .carousel-selected{font-size:var(--fs-pequeno);font-weight:var(--peso-semi);color:var(--cor-texto-suave)}
 .carousel-selected.is-over{color:var(--cor-erro,#B3261E)}
