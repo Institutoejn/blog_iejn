@@ -86,9 +86,23 @@ function editorial_shorts_html(array $block): string {
 function editorial_post_data(array $p): array {
  return ['id'=>(string)($p['id'] ?? ''),'title'=>$p['title'],'description'=>summary($p),'category'=>categories()[category($p)]['label'],'image'=>public_path($p['image']),'url'=>blog_canonical($p['slug'].'/'),'slug'=>$p['slug']];
 }
+// Imagens do conteúdo original (bloco "Conteúdo original" do editor), na ordem do texto. A prévia do
+// carrossel no painel usa esta lista, porque o editor não carrega o HTML antigo no navegador.
+function legacy_images(array $p): array {
+ $content=(string)($p['content'] ?? '');$html='';
+ foreach (article_blocks($content) as $block) if (($block['type'] ?? '')==='legacy') {$html=is_string($block['html'] ?? null)?$block['html']:(str_starts_with($content,'<!--IEJN-BLOCKS:')?'':$content);break;}
+ if ($html==='' || stripos($html,'<img')===false || !class_exists('DOMDocument')) return [];
+ $doc=new DOMDocument();libxml_use_internal_errors(true);$doc->loadHTML('<?xml encoding="utf-8"?><div>'.$html.'</div>',LIBXML_NONET);libxml_clear_errors();$out=[];
+ foreach ($doc->getElementsByTagName('img') as $img) {
+  $src=trim($img->getAttribute('src'));if ($src==='' || str_starts_with($src,'data:')) continue;$caption='';
+  for ($node=$img->parentNode;$node instanceof DOMElement;$node=$node->parentNode) if (strtolower($node->tagName)==='figure') {foreach ($node->getElementsByTagName('figcaption') as $c) {$caption=trim($c->textContent);break;}break;}
+  $out[]=['src'=>public_path($src),'alt'=>$img->getAttribute('alt'),'caption'=>$caption];
+ }
+ return $out;
+}
 function editorial_scripts(bool $admin=false): string {
- $base='<script src="/share-cards.js?v=7" defer></script><script src="/experience.js?v=1" defer></script>';
- if($admin)$base.='<script src="/save-transport.js?v=1" defer></script><script src="/assets/editor-vendor.js?v=1" defer></script><script src="/rich-editor.js?v=2" defer></script><script src="/authoring.js?v=4" defer></script>';
+ $base='<script src="/share-cards.js?v=8" defer></script><script src="/carousel.js?v=1" defer></script><script src="/experience.js?v=2" defer></script>';
+ if($admin)$base.='<script src="/save-transport.js?v=1" defer></script><script src="/assets/editor-vendor.js?v=1" defer></script><script src="/rich-editor.js?v=2" defer></script><script src="/authoring.js?v=5" defer></script>';
  return $base;
 }
 function editorial_endpoints(string $path,string $method): void {

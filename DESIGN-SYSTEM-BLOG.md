@@ -123,11 +123,20 @@ A logo do EJN é usada como **adesivo**: o arquivo oficial do EJN Hub, com conto
 | Arquivo | Uso |
 |---|---|
 | `assets/logo-adesivo.webp` | Rodapé do blog |
-| `assets/logo-adesivo.png` | Cards de compartilhamento (Stories e feed) e prévia `/og/{slug}.jpg` |
+| `assets/logo-adesivo.png` | Cards de compartilhamento (Stories e feed), slides do carrossel e prévia `/og/{slug}.jpg` |
 | `assets/logo-email-adesivo.png` | Topo dos e-mails (PNG, porque o Outlook não lê WebP) |
 | `assets/og-blog.jpg` | Prévia da página inicial do blog ao compartilhar o link |
 
 No escuro e sobre fotos o contorno branco destaca a marca. Não aplique outra borda, fundo ou sombra por cima.
+
+### Carrossel de imagens (`carousel.js`)
+
+Opção "Carrossel · todas as imagens" no modal de compartilhar (botão "Carrossel de imagens" nos posts que têm imagens no corpo, e na "Prévia dos cards" do painel). Junta a capa e as imagens do texto, na ordem em que aparecem, sem repetir o mesmo arquivo.
+
+- Tamanho único: **1080 × 1350 px (4:5)**. É o padrão do carrossel do Instagram (até 20 slides, e o primeiro define o formato dos demais) e fica dentro do que o LinkedIn aceita em publicação com várias imagens (até 20, entre 3:1 e 4:5). Conferido em 10/12/2026.
+- Slide 1 é o próprio card de feed (`IEJNSharing.render(data,'feed')`), sem mudar texto nem fontes. Os slides de foto têm a logo adesivo no canto, a legenda da figura (opcional) e a faixa amarelo → laranja na base. O último slide convida a ler a matéria no blog.
+- Enquadramento por foto: **Preencher** (padrão, recorta como nos cards) ou **Foto inteira** (sem cortes, sobre o verde-noite; útil para fotos horizontais e prints). Nada de foto sobre versão desfocada dela mesma.
+- Entregas: ZIP com `01-capa.jpg`, `02-imagem.jpg`… `NN-leia-no-blog.jpg`; PDF com uma página por slide para o "Adicionar documento" do LinkedIn; download de cada slide; e "Compartilhar imagens…" no celular quando o aparelho aceita vários arquivos. As redes não aceitam carrossel por link, então nada é publicado automaticamente.
 
 ## 6. Componentes
 
