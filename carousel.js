@@ -30,25 +30,22 @@
 
  /* Slide de foto: "preencher" ocupa o slide inteiro (recorta as sobras, como nos cards);
     "inteira" mostra a foto sem cortes sobre o verde-noite, boa para fotos horizontais e prints. */
- async function photoSlide(item,image,logo,showCaption){
-  const {C,cover,lines}=kit(),[canvas,ctx]=surface();
+ async function photoSlide(item,image,logo,showCaption,options={}){
+  const {C,framed,lines}=kit(),[canvas,ctx]=surface(),frame='frame' in options?options.frame:item.frame;
   ctx.fillStyle=C.noite;ctx.fillRect(0,0,W,H);
   const caption=showCaption&&item.caption?item.caption:'';
   ctx.font='600 34px Poppins';const rows=caption?lines(ctx,caption,W-PAD*2).slice(0,3):[];
   if(rows.length===3&&lines(ctx,caption,W-PAD*2).length>3){let last=rows[2];while(last&&ctx.measureText(last+'…').width>W-PAD*2)last=last.replace(/\s*\S+$/,'');rows[2]=last+'…';}
   const captionH=rows.length?rows.length*46+90:0;
-  if(item.fit==='contain'){
-   const top=150,bottom=H-(captionH||110),box=bottom-top,ratio=Math.min(W/image.naturalWidth,box/image.naturalHeight);
-   const w=image.naturalWidth*ratio,h=image.naturalHeight*ratio;
-   ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(image,(W-w)/2,top+(box-h)/2,w,h);ctx.restore();
-  }else{
-   cover(ctx,image,0,0,W,H,.4);
-   let g=ctx.createLinearGradient(0,0,0,260);g.addColorStop(0,'rgba(6,26,23,.6)');g.addColorStop(1,'rgba(6,26,23,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,260);
-   if(rows.length){g=ctx.createLinearGradient(0,H-captionH-220,0,H);g.addColorStop(0,'rgba(6,26,23,0)');g.addColorStop(.55,'rgba(6,26,23,.78)');g.addColorStop(1,C.noite);ctx.fillStyle=g;ctx.fillRect(0,H-captionH-220,W,captionH+220);}
-  }
+  // A foto ocupa o slide inteiro, no enquadramento escolhido (padrão: preencher com foco um pouco acima do centro).
+  framed(ctx,image,0,0,W,H,frame,.4);
+  let g=ctx.createLinearGradient(0,0,0,260);g.addColorStop(0,'rgba(6,26,23,.6)');g.addColorStop(1,'rgba(6,26,23,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,260);
+  if(rows.length){g=ctx.createLinearGradient(0,H-captionH-220,0,H);g.addColorStop(0,'rgba(6,26,23,0)');g.addColorStop(.55,'rgba(6,26,23,.78)');g.addColorStop(1,C.noite);ctx.fillStyle=g;ctx.fillRect(0,H-captionH-220,W,captionH+220);}
   drawLogo(ctx,logo,96);
   if(rows.length){ctx.fillStyle=C.branco;ctx.font='600 34px Poppins';rows.forEach((row,i)=>ctx.fillText(row,PAD,H-captionH+40+i*46+30));}
-  brandBar(ctx);return toJPEG(canvas);
+  brandBar(ctx);
+  if(options.preview)return {canvas,box:{x:0,y:0,w:W,h:H},image,focusY:.4};
+  return toJPEG(canvas);
  }
 
  /* Último slide: convite para ler a matéria completa no blog. */
@@ -117,9 +114,9 @@
  /* Painel do carrossel dentro do modal de compartilhar. */
  function mount(panel,data,status,draft){
   const slug=data.slug||'previa';let alive=true,logo=null,showCaptions=true,current=0;
-  const items=[{id:'cover',kind:'cover',label:'Capa',src:data.image,on:true}];
+  const items=[{id:'cover',kind:'cover',label:'Capa',src:data.image,frame:null,on:true}];
   const seen=new Set([new URL(data.image||'',location.href).pathname]);
-  (data.images||[]).forEach((img,i)=>{let key;try{key=new URL(img.src,location.href).pathname;}catch{key=img.src;}if(seen.has(key))return;seen.add(key);items.push({id:'img'+i,kind:'photo',label:'Imagem '+items.length,src:img.src,alt:img.alt,caption:img.caption,fit:'cover',on:true});});
+  (data.images||[]).forEach((img,i)=>{let key;try{key=new URL(img.src,location.href).pathname;}catch{key=img.src;}if(seen.has(key))return;seen.add(key);items.push({id:'img'+i,kind:'photo',label:'Imagem '+items.length,frame:null,src:img.src,alt:img.alt,caption:img.caption,on:true});});
   items.push({id:'end',kind:'end',label:'Leia no blog',on:true});
   const intro=el('p','share-guidance');
   intro.textContent=items.length>2?`Encontramos ${items.length-2} ${items.length-2===1?'imagem':'imagens'} no texto além da capa. Todas saem em 1080 × 1350 (4:5), o formato de carrossel do Instagram, também aceito pelo LinkedIn. Marque, desmarque e reordene os slides; o Instagram aceita até ${MAX_SLIDES}.`:`Esta matéria não tem imagens no corpo do texto, então o carrossel terá a capa e o slide final. Todos em 1080 × 1350 (4:5).`;
@@ -127,7 +124,7 @@
   const steps=el('ol');for(const text of['Instagram: no celular, toque em Compartilhar imagens… e escolha Instagram, ou baixe o ZIP, abra no celular e, no Instagram, toque em + e em Selecionar vários. Escolha as imagens na ordem dos números.','LinkedIn com várias imagens: em Começar publicação, adicione as imagens do ZIP na ordem dos números (até 20).','LinkedIn em documento (carrossel deslizável): em Começar publicação, escolha Adicionar documento, envie o PDF e dê um título.','As redes não aceitam carrossel por link: depois de anexar as imagens, use Copiar chamada + link para levar o texto.'])steps.append(el('li',null,text));
   how.append(summary,steps);
   // Visualização em sequência (como o leitor verá ao deslizar).
-  const viewer=el('div','carousel-viewer'),stage=el('div','carousel-stage'),prev=el('button','carousel-nav','‹'),next=el('button','carousel-nav','›'),counter=el('p','carousel-counter');
+  const viewer=el('div','carousel-viewer'),stage=el('div','carousel-stage'),prev=el('button','carousel-nav','‹'),next=el('button','carousel-nav','›'),counterRow=el('div','carousel-counter-row'),counter=el('p','carousel-counter'),editCurrent=el('button','carousel-chip','Enquadrar este slide');editCurrent.type='button';counterRow.append(counter,editCurrent);
   prev.type=next.type='button';prev.setAttribute('aria-label','Slide anterior');next.setAttribute('aria-label','Próximo slide');counter.setAttribute('aria-live','polite');viewer.append(prev,stage,next);
   const options=el('div','carousel-options'),captionToggle=el('label','carousel-check'),captionBox=el('input');captionBox.type='checkbox';captionBox.checked=true;captionToggle.append(captionBox,document.createTextNode(' Mostrar legendas das fotos'));
   const counterSel=el('span','carousel-selected');options.append(captionToggle,counterSel);
@@ -135,14 +132,14 @@
   const actions=el('div','share-panel-actions'),zipButton=el('button','donate','Baixar todas (.zip)'),pdfButton=el('button','management-button','Baixar PDF para o LinkedIn'),shareButton=el('button','management-button','Compartilhar imagens…'),copyCall=el('button','management-button','Copiar chamada + link');
   [zipButton,pdfButton,shareButton,copyCall].forEach(b=>b.type='button');shareButton.hidden=true;if(draft)copyCall.disabled=true;
   actions.append(zipButton,pdfButton,shareButton,copyCall);
-  panel.replaceChildren(intro,how,viewer,counter,options,list,actions);
+  panel.replaceChildren(intro,how,viewer,counterRow,options,list,actions);
 
   const cache=new Map();
-  const keyOf=item=>item.kind==='photo'?`${item.id}|${item.fit}|${showCaptions&&item.caption?1:0}`:item.id;
+  const keyOf=item=>item.kind==='photo'?`${item.id}|${JSON.stringify(item.frame)}|${showCaptions&&item.caption?1:0}`:item.kind==='cover'?'cover|'+JSON.stringify(item.frame):item.id;
   async function blobFor(item){
    const key=keyOf(item);if(cache.has(key))return cache.get(key);
    const job=(async()=>{
-    if(item.kind==='cover')return (await window.IEJNSharing.render(data,'feed')).blob;
+    if(item.kind==='cover')return (await window.IEJNSharing.render(data,'feed',{frame:item.frame})).blob;
     logo=logo||await logoImage();
     if(item.kind==='end')return endSlide(data,logo);
     item.image=item.image||await kit().loadImage(item.src);
@@ -159,11 +156,13 @@
   function renderViewer(){
    const chosen=selected();if(current>=chosen.length)current=Math.max(chosen.length-1,0);
    stage.replaceChildren();const item=chosen[current];
+   editCurrent.hidden=!item||item.kind==='end';
    if(!item){counter.textContent='Nenhum slide selecionado.';prev.disabled=next.disabled=true;return;}
    const img=el('img');img.alt=`Slide ${current+1}: ${item.kind==='cover'?'capa com o título da matéria':item.kind==='end'?'convite para ler no blog':item.alt||'imagem da matéria'}`;
    stage.classList.remove('is-loading');if(item.url&&item.urlKey===keyOf(item))img.src=item.url;else{stage.classList.add('is-loading');blobFor(item).then(()=>{if(alive&&selected()[current]===item){img.src=item.url;stage.classList.remove('is-loading');}}).catch(()=>{});}
    stage.append(img);counter.textContent=`Slide ${current+1} de ${chosen.length}`;prev.disabled=current===0;next.disabled=current>=chosen.length-1;
   }
+  editCurrent.addEventListener('click',()=>{const item=selected()[current];if(item&&item.kind!=='end')openEditor(item);});
   prev.addEventListener('click',()=>{current--;renderViewer();});next.addEventListener('click',()=>{current++;renderViewer();});
   let touchX=null;stage.addEventListener('touchstart',e=>{touchX=e.touches[0].clientX;},{passive:true});stage.addEventListener('touchend',e=>{if(touchX===null)return;const dx=e.changedTouches[0].clientX-touchX;touchX=null;if(Math.abs(dx)<40)return;if(dx<0&&!next.disabled)next.click();else if(dx>0&&!prev.disabled)prev.click();},{passive:true});
 
@@ -179,8 +178,8 @@
     const thumb=el('div','carousel-thumb');const t=el('img');t.alt='';if(item.broken){}else if(item.url&&item.urlKey===keyOf(item))t.src=item.url;else blobFor(item).then(()=>{if(alive){t.src=item.url;if(selected()[current]===item)renderViewer();}}).catch(e=>{if(item.broken||item.kind==='end')return;item.broken=true;item.on=false;item.error=e.message;if(alive)refresh();});thumb.append(t);
     const info=el('div','carousel-info'),name=el('strong',null,item.label);info.append(name);
     if(item.broken)info.append(el('small',null,item.kind==='cover'?(item.error||'Não foi possível gerar a capa.'):'Não foi possível usar esta imagem (arquivo indisponível ou muito pequeno).'));
-    else if(item.kind==='photo'){if(item.caption)info.append(el('small',null,item.caption));const fit=el('div','carousel-fit');for(const [value,text]of[['cover','Preencher'],['contain','Foto inteira']]){const b=el('button','carousel-chip',text);b.type='button';b.setAttribute('aria-pressed',String(item.fit===value));b.addEventListener('click',()=>{item.fit=value;refresh();renderViewer();});fit.append(b);}info.append(fit);}
-    else info.append(el('small',null,item.kind==='cover'?'Mesmo card do feed, com título e categoria.':'Convite para ler a matéria completa no blog.'));
+    else if(item.kind==='photo'){if(item.caption)info.append(el('small',null,item.caption));info.append(fitTools(item));}
+    else{info.append(el('small',null,item.kind==='cover'?'Mesmo card do feed, com título e categoria.':'Convite para ler a matéria completa no blog.'));if(item.kind==='cover')info.append(fitTools(item));}
     const tools=el('div','carousel-tools'),check=el('label','carousel-check'),box=el('input');box.type='checkbox';box.checked=item.on;box.disabled=!!item.broken;box.setAttribute('aria-label',`Incluir ${name.textContent} no carrossel`);box.addEventListener('change',()=>{item.on=box.checked;refresh();renderViewer();});check.append(box,document.createTextNode(' Incluir'));
     const up=el('button','carousel-move','↑'),down=el('button','carousel-move','↓'),get=el('button','carousel-move','⤓');[up,down,get].forEach(b=>b.type='button');
     up.setAttribute('aria-label',`Mover ${name.textContent} para cima`);down.setAttribute('aria-label',`Mover ${name.textContent} para baixo`);get.setAttribute('aria-label',`Baixar só ${name.textContent}`);get.title='Baixar só esta imagem';
@@ -195,6 +194,21 @@
     return li;
    }));
    prepareShare();
+  }
+  // Atalhos de enquadramento + editor completo (arrastar e zoom) para a capa e cada foto.
+  function frameChanged(item,frame,message){item.frame=frame;refresh();const pos=selected().indexOf(item);if(pos>=0)current=pos;renderViewer();status.textContent=message;}
+  function fitTools(item){
+   const fit=el('div','carousel-fit'),custom=item.frame&&!item.frame.preset;
+   const chip=(text,pressed,fn)=>{const b=el('button','carousel-chip',text);b.type='button';b.setAttribute('aria-pressed',String(pressed));b.addEventListener('click',fn);fit.append(b);return b;};
+   chip('Preencher',!item.frame,()=>frameChanged(item,null,`${item.label}: preencher.`));
+   if(item.kind==='photo')chip('Foto inteira',item.frame?.preset==='contain',async()=>{try{const image=item.image||await kit().loadImage(item.src);item.image=image;frameChanged(item,{zoom:kit().containZoom(image,W,H),cx:.5,cy:.5,preset:'contain'},`${item.label}: foto inteira.`);}catch(e){status.textContent=e.message;}});
+   const edit=chip(custom?'Enquadramento ajustado ✎':'Enquadrar…',!!custom,()=>openEditor(item));edit.setAttribute('aria-label',`Abrir o editor de enquadramento de ${item.label}`);
+   return fit;
+  }
+  function openEditor(item){
+    window.IEJNSharing.editFrame({title:`Enquadrar · ${item.label}`,frame:item.frame?{zoom:item.frame.zoom,cx:item.frame.cx,cy:item.frame.cy}:null,
+     draw:async frame=>{if(item.kind==='cover')return window.IEJNSharing.render(data,'feed',{frame,preview:true});logo=logo||await logoImage();item.image=item.image||await kit().loadImage(item.src);return photoSlide(item,item.image,logo,showCaptions,{frame,preview:true});},
+     onApply:frame=>frameChanged(item,frame,frame?`${item.label}: enquadramento aplicado.`:`${item.label}: enquadramento padrão.`)});
   }
   function move(from,to,button){
    if(to<0||to>=items.length||from===to)return;const [item]=items.splice(from,1);items.splice(to,0,item);refresh();renderViewer();

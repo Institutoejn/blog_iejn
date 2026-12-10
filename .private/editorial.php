@@ -101,7 +101,7 @@ function legacy_images(array $p): array {
  return $out;
 }
 function editorial_scripts(bool $admin=false): string {
- $base='<script src="/share-cards.js?v=8" defer></script><script src="/carousel.js?v=1" defer></script><script src="/experience.js?v=2" defer></script>';
+ $base='<script src="/share-cards.js?v=9" defer></script><script src="/carousel.js?v=2" defer></script><script src="/experience.js?v=2" defer></script>';
  if($admin)$base.='<script src="/save-transport.js?v=1" defer></script><script src="/assets/editor-vendor.js?v=1" defer></script><script src="/rich-editor.js?v=2" defer></script><script src="/authoring.js?v=5" defer></script>';
  return $base;
 }
