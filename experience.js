@@ -1,7 +1,7 @@
 (() => {
  document.addEventListener('click',event=>{
   const launch=event.target.closest('[data-share-card]');
-  if(launch){const script=document.getElementById('article-share-data');if(script){const data=JSON.parse(script.textContent);window.IEJNSharing.open(data,launch.dataset.shareCard);}return;}
+  if(launch){const script=document.getElementById('article-share-data');if(script){const data=JSON.parse(script.textContent);data.images=window.IEJNCarousel?.collect(document.querySelector('.article-body'))||[];window.IEJNSharing.open(data,launch.dataset.shareCard);}return;}
   const short=event.target.closest('a.short-player[data-short-id]');if(!short)return;
   event.preventDefault();if(short.dataset.loaded)return;
   const id=short.dataset.shortId;if(!/^[A-Za-z0-9_-]{11}$/.test(id))return;

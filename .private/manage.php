@@ -281,7 +281,7 @@ function render_post_editor(array $post,bool $submitted): void {
 <section class="management-panel">
     <h2>Editar publicação <?=status_badge(post_state($view))?></h2>
     <?php if (post_state($view)!=='publicado'): ?><p class="management-preview-link"><a href="/<?=e($post['slug'])?>/" target="_blank" rel="noopener">Abrir prévia em outra aba ↗</a> <small>Só a administração vê.</small></p><?php endif ?>
-    <script type="application/json" id="authoring-post-data"><?=json_encode(editorial_post_data($post),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
+    <script type="application/json" id="authoring-post-data"><?=json_encode(editorial_post_data($post)+['legacyImages'=>legacy_images($post)],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)?></script>
     <form method="post" action="<?=MANAGE_URL?>" enctype="multipart/form-data">
         <?=csrf_input()?>
         <input type="hidden" name="action" value="save">
