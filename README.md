@@ -27,7 +27,7 @@ A identidade visual (paleta, fontes, componentes e regras de uso) está em [DESI
 
 Quem se inscreve no formulário do blog confirma o e-mail (duplo opt-in) e passa a receber cada post novo, alguns minutos depois da publicação (`automatic_delay_minutes`, padrão 10). O envio sai pela caixa contato@escolajovensdenegocios.com (SMTP da Hostinger), respeitando o limite diário configurado em `budget_24h`; o que passar do limite continua no dia seguinte.
 
-Para funcionar no servidor são necessários: `.private/readers-config.php` (modelo em `.private/readers/hostinger-config.example.php`), a senha da caixa em `.private/readers-smtp.secret.txt`, o módulo instalado em `/blog/gerenciar/leitores/` e um Cron Job a cada 5 minutos rodando `php .private/readers/worker.php` (mais um diário com `--maintenance`). A tela de Leitores mostra a lista do que está pronto e do que falta.
+Para funcionar no servidor são necessários: `.private/readers-config.php` (modelo em `.private/readers/hostinger-config.example.php`), a senha da caixa em `.private/readers-smtp.secret.txt`, o módulo instalado em `/blog/gerenciar/leitores/` e um Cron Job a cada 5 minutos rodando `php .private/readers/worker.php` (mais um diário com `--maintenance`). A tela de Leitores mostra a lista do que está pronto e do que falta. **Trocou a senha da caixa contato@?** Cole a senha nova em `.private/readers-smtp.secret.txt` (uma linha só). Enquanto a senha estiver errada, a tela de Leitores avisa "Hostinger aceitando a senha da caixa" com um alerta e os e-mails ficam esperando na fila; eles saem sozinhos até 15 minutos depois da correção.
 
 ## Integração com o EJN Hub
 
@@ -43,6 +43,8 @@ Em `/blog/criar/` e na edição em `/blog/gerenciar/`, a caixa **Publicação** 
 - `php tests/fluxo-publicacao.php http://localhost:8080 EMAIL SENHA`: rascunho, agendamento, publicação, Hub e newsletter de ponta a ponta. Cria e apaga posts de teste e se recusa a rodar fora de `localhost`.
 
 ## Histórico de mudanças
+
+- **Newsletter: senha da caixa recusada não perde mais o e-mail** (em revisão): desde 13/12 a Hostinger recusava o login da caixa contato@ (senha trocada) e cada envio virava "Falha" definitiva. Agora o login recusado deixa o envio esperando na fila (sem gastar tentativa nem o limite diário), o worker tenta um único login a cada 15 minutos para não bloquear a caixa, a tela de Leitores mostra o aviso com o que fazer e a fila mostra "Senha da caixa recusada". Os envios de posts e boas-vindas que falharam assim nos últimos 7 dias voltam à fila uma vez e saem quando a senha for corrigida.
 
 - **Editor de enquadramento das imagens** (em revisão): botão "Enquadrar foto" nos cards de Stories e feed e "Enquadrar…" na capa e em cada foto do carrossel (também "Enquadrar este slide" embaixo da prévia). Abre um editor com a prévia do card ou slide de verdade: arrastar a foto (mouse ou dedo), zoom de 20% a 300% (controle, botões, roda do mouse ou teclado), atalhos Preencher, Foto inteira e Centralizar, e Voltar ao padrão. O enquadramento vale para o download e o compartilhamento daquela sessão; não altera a imagem do post.
 
