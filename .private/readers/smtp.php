@@ -14,6 +14,12 @@ class EjnObservedSMTP extends SMTP {
     public bool $dataAccepted=false;
     public array $dataFailure=[];
     public array $recipientFailure=[];
+    public bool $authFailed=false;
+    public function authenticate($username,$password,$authtype=null,$OAuth=null) {
+        $ok=parent::authenticate($username,$password,$authtype,$OAuth);
+        if(!$ok)$this->authFailed=true;
+        return $ok;
+    }
     public function data($message) {
         $this->dataStarted=true;
         $ok=parent::data($message);
@@ -45,6 +51,8 @@ class EjnHostingerSMTP implements EjnEmailProvider,EjnRateLimitedProvider {
     public function reserveSend(): ?string {
         return r_reserve_provider_budget('hostinger:'.strtolower($this->settings['username']),(int)$this->settings['budget_24h']);
     }
+    /** Login recusado não manda e-mail: devolve a vaga reservada no limite diário. */
+    public function releaseSend(): void {r_release_provider_budget('hostinger:'.strtolower($this->settings['username']));}
     protected function mailer(): PHPMailer {return new PHPMailer(true);}
     protected function smtp(): EjnObservedSMTP {return new EjnObservedSMTP();}
     public static function classifyFailure(bool $dataStarted,array $error,array $recipientError=[]): array {
@@ -80,6 +88,9 @@ class EjnHostingerSMTP implements EjnEmailProvider,EjnRateLimitedProvider {
         }catch(Throwable $error){
             if($smtp->dataAccepted)return ['status'=>'accepted','id'=>$mail->getLastMessageID(),'code'=>'smtp_accepted'];
             if($error instanceof InvalidArgumentException)return ['status'=>'failed','code'=>'smtp_invalid_message'];
+            // Senha da caixa recusada: problema de configuração, não do leitor nem da mensagem.
+            // O envio espera a senha ser corrigida em vez de virar falha definitiva.
+            if($smtp->authFailed&&!$smtp->dataStarted)return ['status'=>'retry','code'=>'smtp_auth_failed','config_failure'=>true];
             $failure=$smtp->dataFailure ?: $smtp->getError();
             return self::classifyFailure($smtp->dataStarted,$failure,$smtp->recipientFailure);
         }finally{$mail->smtpClose();}

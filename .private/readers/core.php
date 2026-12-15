@@ -131,6 +131,9 @@ function r_reserve_provider_budget(string $subject,int $budget): ?string {
     if((int)$window['total']>=$budget)return gmdate('Y-m-d H:i:s',strtotime($window['first_attempt'].' UTC')+86460);
     r_query('INSERT INTO iejn_r_provider_attempts (provider_key,attempted_at) VALUES (?,?)',[$key,r_now()]);return null;
 }
+function r_release_provider_budget(string $subject): void {
+    r_query('DELETE FROM iejn_r_provider_attempts WHERE provider_key=? ORDER BY attempted_at DESC LIMIT 1',[r_hash('send-budget:'.$subject)]);
+}
 function r_post_snapshot(array $p): array {
     return ['id'=>(string)$p['id'],'title'=>$p['title'],'excerpt'=>summary($p),'slug'=>$p['slug'],'image'=>$p['image'],'hash'=>hash('sha256',json_encode([$p['title'],$p['excerpt'],$p['content'],$p['slug'],$p['image'],$p['createdAt']],JSON_THROW_ON_ERROR))];
 }

@@ -138,6 +138,36 @@ function r_expand_campaign(array $c,int $batch=100): void {
     }
     if(count($subscribers)<$batch){r_query('UPDATE iejn_r_campaigns SET expanded=1 WHERE id=?',[$c['id']]);}
 }
+const R_AUTH_RETRY_SECONDS=900;
+/**
+ * Até 15/12/2026 um login recusado pela Hostinger virava "Falha" definitiva e o e-mail
+ * do post se perdia. Devolve à fila, uma única vez, esses envios dos últimos 7 dias
+ * (posts e boas-vindas), refazendo o conteúdo a partir da campanha. Também devolve ao
+ * limite diário as reservas feitas depois do último envio aceito, já que nenhuma saiu.
+ */
+function r_recover_auth_failures(): void {
+    if(r_setting('auth_recovery_v1')==='1')return;
+    $codes="'smtp_not_accepted','smtp_rejected_530','smtp_rejected_534','smtp_rejected_535'";
+    $jobs=r_query("SELECT * FROM iejn_r_queue WHERE state='failed' AND channel='email' AND kind IN ('each','digest','welcome') AND failure_code IN ($codes) AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 7 DAY) ORDER BY id")->fetchAll();
+    if($jobs){
+        $lastAccepted=r_query("SELECT MAX(started_at) FROM iejn_r_queue WHERE state IN ('accepted','delivered','unknown')")->fetchColumn();
+        r_query('DELETE FROM iejn_r_provider_attempts WHERE attempted_at>?',[$lastAccepted ?: '1970-01-01 00:00:00']);
+    }
+    foreach($jobs as $job){
+        $payload=null;
+        if($job['kind']==='welcome')$payload=['returning'=>false];
+        elseif($job['campaign_id']){
+            $c=r_query('SELECT * FROM iejn_r_campaigns WHERE id=?',[$job['campaign_id']])->fetch();
+            $items=$c?r_campaign_items($c,json_decode($c['snapshot'],true,64,JSON_THROW_ON_ERROR)):null;
+            if($items)$payload=['items'=>$items,'frequency'=>$job['kind']==='each'?'each':'daily'];
+        }
+        if($payload===null)continue;
+        r_query("UPDATE iejn_r_queue SET state='pending',attempts=0,started_at=NULL,available_at=?,failure_code='auth_recovered',payload=?,updated_at=? WHERE id=? AND state='failed'",[r_now(),r_encrypt($payload),r_now(),$job['id']]);
+        if($job['campaign_id'])r_query("UPDATE iejn_r_campaigns SET state='approved' WHERE id=? AND state='completed'",[$job['campaign_id']]);
+        r_audit('auth_failure_recovered',(string)$job['id'],'Envio devolvido à fila após senha recusada.');
+    }
+    r_set('auth_recovery_v1','1');
+}
 /** Um processo por banco. Sem chamadas ao provedor na requisição de publicação. */
 function r_worker(int $max=30): array {
     if(!r_installed())throw new RuntimeException('Instale o módulo pela administração.');
@@ -151,8 +181,12 @@ function r_worker(int $max=30): array {
         r_scan_future_posts();r_build_daily();
         $campaigns=r_query("SELECT * FROM iejn_r_campaigns WHERE state='approved' AND kind IN ('each','digest') AND expanded=0 AND scheduled_at<=UTC_TIMESTAMP() ORDER BY scheduled_at,id LIMIT 5")->fetchAll();
         foreach($campaigns as $c)r_expand_campaign($c);
-        $jobs=r_query("SELECT id FROM iejn_r_queue WHERE state='pending' AND available_at<=UTC_TIMESTAMP() ORDER BY id LIMIT ".max(1,min(100,$max)))->fetchAll();
-        foreach($jobs as $row){$state=r_process_job((int)$row['id']);$counts['processed']++;if(isset($counts[$state]))$counts[$state]++;}
+        r_recover_auth_failures();
+        // Com a senha recusada, testa de novo só a cada 15 minutos e com um único login,
+        // para não bloquear a caixa contato@ por excesso de tentativas.
+        $authFailedAt=r_setting('smtp_auth_failed_at');
+        $jobs=$authFailedAt!==''&&strtotime($authFailedAt.' UTC')>time()-R_AUTH_RETRY_SECONDS?[]:r_query("SELECT id FROM iejn_r_queue WHERE state='pending' AND available_at<=UTC_TIMESTAMP() ORDER BY id LIMIT ".max(1,min(100,$max)))->fetchAll();
+        foreach($jobs as $row){$state=r_process_job((int)$row['id']);$counts['processed']++;if(isset($counts[$state]))$counts[$state]++;if($state==='auth_failed'){$counts['auth_failed']=1;break;}}
         r_set('worker_last_run',r_now());
         r_query("UPDATE iejn_r_campaigns c SET state='completed' WHERE c.state='approved' AND c.expanded=1 AND c.kind IN ('each','digest') AND NOT EXISTS (SELECT 1 FROM iejn_r_queue q WHERE q.campaign_id=c.id AND q.state IN ('pending','sending'))");
         return $counts;
@@ -218,7 +252,15 @@ function r_process_job(int $id): string {
             }
         }
         $result=r_provider($job['channel'])->send($contact,$message);
+        if(($result['config_failure'] ?? false)===true){
+            // Nada foi enviado: volta para a fila sem gastar tentativa nem limite diário.
+            r_query("UPDATE iejn_r_queue SET state='pending',attempts=GREATEST(attempts-1,0),started_at=NULL,available_at=?,failure_code=?,updated_at=? WHERE id=?",[gmdate('Y-m-d H:i:s',time()+R_AUTH_RETRY_SECONDS),substr(preg_replace('/[^a-zA-Z0-9_-]/','',(string)($result['code'] ?? 'config_failure')),0,80),r_now(),$id]);
+            if(method_exists($provider,'releaseSend'))$provider->releaseSend();
+            r_set('smtp_auth_failed_at',r_now());
+            db()->commit();return 'auth_failed';
+        }
         $status=$result['status'] ?? 'unknown';
+        if($status==='accepted'&&r_setting('smtp_auth_failed_at')!=='')r_set('smtp_auth_failed_at','');
         if(!in_array($status,['accepted','retry','failed','unknown'],true))$status='unknown';
         $providerId=isset($result['id'])?(string)$result['id']:null;
         if($providerId!==null&&(!preg_match('/^[\x21-\x7e]{1,190}$/D',$providerId)))$providerId=null;
