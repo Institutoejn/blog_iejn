@@ -62,7 +62,9 @@ function hub_stats(): array {
   if (pubtime($p)>=$limit30) $last30++;
  }
  krsort($byMonth);$months=[];foreach (array_slice($byMonth,0,12,true) as $m=>$n) $months[]=['month'=>$m,'count'=>$n];
- $card=fn(array $p,?int $views=null)=>['id'=>(string)$p['id'],'title'=>$p['title'],'slug'=>$p['slug'],'url'=>blog_canonical($p['slug'].'/'),'category'=>category($p),'categoryLabel'=>$cats[category($p)]['label'] ?? '','publishedAt'=>$p['createdAt'],'image'=>str_starts_with($p['image'],'/')?blog_canonical(ltrim($p['image'],'/')):$p['image'],'excerpt'=>summary($p),'views'=>$views];
+ // Curtidas por post (tabela criada na primeira visita; vazia = 0).
+ $likesById=like_counts();
+ $card=fn(array $p,?int $views=null)=>['id'=>(string)$p['id'],'title'=>$p['title'],'slug'=>$p['slug'],'url'=>blog_canonical($p['slug'].'/'),'category'=>category($p),'categoryLabel'=>$cats[category($p)]['label'] ?? '','publishedAt'=>$p['createdAt'],'image'=>str_starts_with($p['image'],'/')?blog_canonical(ltrim($p['image'],'/')):$p['image'],'excerpt'=>summary($p),'views'=>$views,'likes'=>$likesById[(string)$p['id']] ?? 0,'likeIcon'=>post_like_icon($p)];
 
  // Audiência
  $traffic=hub_metric_query(function() use ($published,$card): array {
@@ -128,6 +130,7 @@ function hub_stats(): array {
    'items'=>array_map(fn($p)=>$card($p,$traffic['enabled'] ? ($viewsById[(string)$p['id']] ?? 0) : null),array_slice($published,0,100)),
    'scheduledItems'=>array_map(fn($p)=>$card($p),$scheduled),
   ],
+  'likes'=>['enabled'=>likes_schema_ready(),'total'=>array_sum($likesById),'last30d'=>likes_schema_ready()?(int)db()->query('SELECT COUNT(*) FROM iejn_post_likes WHERE created_at>=UTC_TIMESTAMP() - INTERVAL 30 DAY')->fetchColumn():0],
   'subscribers'=>$subscribers,
   'traffic'=>$traffic,
  ];
@@ -253,5 +256,7 @@ function hub_create_post(): never {
   if ($previous=$find->fetch()) json_response(['id'=>$previous['id'],'slug'=>$previous['slug'],'url'=>blog_canonical($previous['slug'].'/'),'publishedAt'=>hub_iso($previous['published_at']),'duplicate'=>true]);
   throw $ex;
  }
+ // Ícone da curtida opcional (likeIcon); ausente ou desconhecido = coração.
+ try{save_post_like_icon($id,like_icon_key(hub_text($data,'likeIcon',24)));}catch(Throwable $ex){error_log('IEJN Blog: ícone da curtida (Hub) não gravado ['.get_class($ex).'] '.$ex->getMessage());}
  json_response(['id'=>$id,'slug'=>$slug,'url'=>blog_canonical($slug.'/'),'publishedAt'=>$when->format(DATE_ATOM),'scheduled'=>$when>$now],201);
 }

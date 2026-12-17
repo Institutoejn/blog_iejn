@@ -15,6 +15,7 @@ try {
  require __DIR__.'/.private/auth.php';
  require __DIR__.'/.private/manage.php';
  require __DIR__.'/.private/metrics.php';
+ require __DIR__.'/.private/likes.php';
  require __DIR__.'/.private/hub.php';
  $c=config();$path=parse_url($_SERVER['REQUEST_URI'] ?? '/',PHP_URL_PATH) ?: '/';
  $https=isset($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off';
@@ -40,6 +41,7 @@ try {
   exit;
  }
  hub_endpoints($path,$method);
+ likes_endpoints($path,$method);
  readers_dispatch($path,$method);
  transport_endpoints($path,$method);
  editorial_endpoints($path,$method);

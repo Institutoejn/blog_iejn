@@ -204,7 +204,7 @@ function all_posts(bool $includeScheduled=false,bool $includeDrafts=false): arra
 function post_from_row(array $r): array {
  $dt=new DateTimeImmutable($r['published_at'],new DateTimeZone('UTC'));
  $updated=!empty($r['updated_at'])?(new DateTimeImmutable($r['updated_at'],new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.uP'):null;
- return ['id'=>$r['id'],'slug'=>$r['slug'],'title'=>$r['title'],'date'=>$dt->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('Y-m-d'),'createdAt'=>$dt->format('Y-m-d\TH:i:s.uP'),'excerpt'=>$r['excerpt'],'content'=>$r['content'],'image'=>$r['image'],'alt'=>$r['title'],'category'=>$r['category'],'status'=>(string)($r['status'] ?? 'publicado'),'notes'=>(string)($r['notes'] ?? ''),'updatedAt'=>$updated];
+ return ['id'=>$r['id'],'slug'=>$r['slug'],'title'=>$r['title'],'date'=>$dt->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('Y-m-d'),'createdAt'=>$dt->format('Y-m-d\TH:i:s.uP'),'excerpt'=>$r['excerpt'],'content'=>$r['content'],'image'=>$r['image'],'alt'=>$r['title'],'category'=>$r['category'],'status'=>(string)($r['status'] ?? 'publicado'),'notes'=>(string)($r['notes'] ?? ''),'updatedAt'=>$updated,'likeIcon'=>$r['like_icon'] ?? null];
 }
 function init_schema(): void {
  $sql=file_get_contents(__DIR__.'/schema.sql');
@@ -288,6 +288,7 @@ function save_post(): never {
   if ($previous=$find->fetch()) $answer($previous);
   throw $ex;
  }
+ try{save_post_like_icon($id,like_icon_from_input());}catch(Throwable $ex){error_log('IEJN Blog: ícone da curtida não gravado ['.get_class($ex).'] '.$ex->getMessage());}
  $row=['id'=>$id,'slug'=>$slug,'status'=>$draft?$stage:'publicado'];if($mode==='agendar')$row['scheduled']=true;
  $_SESSION['management_notice']=$draft?post_stage_saved_message($stage):($mode==='agendar'?'Publicação agendada para '.$when->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('d/m/Y \à\s H:i').' (horário de Brasília). Até lá ela não aparece no blog.'.(newsletter_auto_on()?' Os assinantes recebem o e-mail automático alguns minutos depois de entrar no ar.':''):'');
  if ($mode==='agora') unset($_SESSION['management_notice']);

@@ -159,10 +159,11 @@ function manage_blog(string $method): never {
             <nav class="status-filters" aria-label="Filtrar por situação"><?php foreach ($groups as $key=>[$label]): ?><a class="status-filter<?=$filter===$key?' active':''?>" href="<?=e($filterHref($key))?>"<?=$filter===$key?' aria-current="true"':''?>><?=e($label)?> <span><?=$counts[$key]?></span></a><?php endforeach ?></nav>
             <?php if (!$posts): ?><p class="empty-state"><?=$filter==='preparo'?'Nenhum post em preparo. Crie um em "Criar post" e salve como rascunho.':($filter==='agendados'?'Nenhuma publicação agendada.':'Nenhuma publicação encontrada.')?></p><?php else: ?>
             <p class="table-count"><?=count($posts)?> <?=count($posts)===1?'publicação':'publicações'?></p>
+            <?php $likeCounts = like_counts(); ?>
             <div class="table-wrap">
                 <table class="table table--posts">
                     <caption class="sr-only">Publicações do blog</caption>
-                    <thead><tr><th scope="col">Capa</th><th scope="col">Título</th><th scope="col">Categoria</th><th scope="col">Situação</th><th scope="col">Data</th><th scope="col">Ações</th></tr></thead>
+                    <thead><tr><th scope="col">Capa</th><th scope="col">Título</th><th scope="col">Categoria</th><th scope="col">Situação</th><th scope="col">Data</th><th scope="col">Curtidas</th><th scope="col">Ações</th></tr></thead>
                     <tbody>
                     <?php foreach ($posts as $post): $state = $states[$post['id']]; $public = $state==='publicado'; ?>
                         <tr class="row-<?=e($state)?>">
@@ -171,6 +172,7 @@ function manage_blog(string $method): never {
                             <td data-label="Categoria"><?php if (isset(categories()[$post['category']])): ?><span class="badge"><?=e(categories()[$post['category']]['label'])?></span><?php else: ?><span class="badge badge--neutro">Sem categoria</span><?php endif ?></td>
                             <td data-label="Situação"><?=status_badge($state)?></td>
                             <td data-label="Data" class="table-date"><?php if ($state==='agendado'): ?><span>Entra no ar</span><time datetime="<?=e($post['createdAt'])?>"><?=e(br_datetime($post['createdAt']))?></time><?php elseif ($public): ?><span>Publicado</span><time datetime="<?=e($post['date'])?>"><?=implode('/',array_reverse(explode('-',$post['date'])))?></time><?php else: ?><span>Atualizado</span><time datetime="<?=e((string)($post['updatedAt'] ?? $post['createdAt']))?>"><?=e(br_datetime((string)($post['updatedAt'] ?? $post['createdAt'])))?></time><?php endif ?></td>
+                            <td data-label="Curtidas" class="table-likes"><?php if ($public): ?><span class="table-likes-value" title="<?=e(LIKE_ICONS[post_like_icon($post)]['label'])?>"><?=like_icon_svg(post_like_icon($post),'table-like-icon')?><?=number_format($likeCounts[(string)$post['id']] ?? 0,0,',','.')?></span><?php else: ?><span class="table-likes-value table-likes-value--vazio" title="<?=e(LIKE_ICONS[post_like_icon($post)]['label'])?>"><?=like_icon_svg(post_like_icon($post),'table-like-icon')?>—</span><?php endif ?></td>
                             <td data-label="Ações"><div class="table-actions">
                                 <a class="btn btn--pequeno btn--secundario" href="/<?=e($post['slug'])?>/" aria-label="<?=$public?'Ver post':'Pré-visualizar'?>: <?=e($post['title'])?>"><?=$public?'Ver post':'Prévia'?></a>
                                 <a class="btn btn--pequeno btn--escuro" href="<?=MANAGE_URL?>?editar=<?=rawurlencode($post['id'])?>" aria-label="<?=$public?'Editar':'Editar e publicar'?>: <?=e($post['title'])?>"><?=$public?'Editar':'Editar e publicar'?></a>
@@ -251,6 +253,7 @@ function update_managed_post(array $post): string {
             $query=$pdo->prepare('UPDATE iejn_posts SET title=?,excerpt=?,content=?,category=?,image=? WHERE id=?');
             $query->execute([$title,$excerpt,$content,$category,$image,$post['id']]);
         }
+        if(likes_schema_ready())$pdo->prepare('UPDATE iejn_posts SET like_icon=? WHERE id=?')->execute([($icon=like_icon_from_input())===LIKE_DEFAULT_ICON?null:$icon,$post['id']]);
         $pdo->commit();$started=false;
     } catch(Throwable $error){
         if($started&&$pdo->inTransaction())$pdo->rollBack();
@@ -296,6 +299,7 @@ function render_post_editor(array $post,bool $submitted): void {
             <?php endforeach ?>
         </select></label>
         <?=blocks_editor($post['content'],$submitted)?>
+        <?=likes_schema_ready()?like_icon_picker($submitted?input('icone_curtida',24):($post['like_icon'] ?? null)):''?>
         <label><?=$post['image']===''?'Foto de capa (obrigatória para publicar)':'Nova capa (opcional)'?> <input type="file" name="foto" accept="image/jpeg,image/png,image/webp,image/gif"></label>
         <?=publication_fieldset($view,$submitted)?>
         <button class="donate" type="submit" data-publish-submit>Salvar alterações</button>
