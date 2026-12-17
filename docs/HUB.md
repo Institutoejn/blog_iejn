@@ -17,11 +17,11 @@ A chave pode ir em `Authorization: Bearer …` ou em `X-Hub-Token: …` (a Hosti
 
 | Rota | O que faz |
 |---|---|
-| `GET /api/hub/stats` | Posts publicados, agendados, por categoria e por mês; assinantes por situação; audiência (visualizações, visitantes únicos diários, online agora, últimos 30 dias, posts mais vistos) e categorias. |
+| `GET /api/hub/stats` | Posts publicados, agendados, por categoria e por mês; assinantes por situação; curtidas (`likes.total`, `likes.last30d` e, em cada item, `likes` e `likeIcon`); audiência (visualizações, visitantes únicos diários, online agora, últimos 30 dias, posts mais vistos) e categorias. |
 | `GET /api/hub/subscribers` | Assinantes do canal e-mail: `id`, `email` (null se apagado pela rotina de privacidade), `state`, `frequency`, `source`, `createdAt`, `confirmedAt` (ativação), `endedAt`, `endReason`, `updatedAt`, `canCancel`, `canReactivate`. `?since=ISO` devolve só os criados depois da data e `newCount`. Dado pessoal: o Hub só mostra a quem tem o módulo Blog. |
 | `POST /api/hub/subscribers/{id}/cancel` | Cancela a inscrição. Corpo JSON opcional: `{"notify":true,"actor":"Nome"}`. Com `notify` (padrão), a pessoa recebe o e-mail de cancelamento. Responde `{ok, changed, notified, item}`; 409 `SUPPRESSED` se o endereço já está bloqueado. |
 | `POST /api/hub/subscribers/{id}/reactivate` | Reativa uma inscrição cancelada (ou um pendente do fluxo antigo). Mesmo corpo e resposta. Com `notify`, a pessoa recebe o e-mail "inscrição reativada". 409 `SUPPRESSED` (falha de entrega ou reclamação) ou `CONTACT_ERASED` (endereço já apagado). |
-| `POST /api/hub/posts` | Cria um post a partir do Hub (JSON: `submissionId` 32 hex, `title`, `subtitle`, `category`, `contentHtml`, `coverBase64`, `publishAt` opcional). Mesmas regras do formulário `/criar/`: HTML passa pelo `editorial_html`, capa até 3 MB. Repetir o mesmo `submissionId` devolve o post já criado. |
+| `POST /api/hub/posts` | Cria um post a partir do Hub (JSON: `submissionId` 32 hex, `title`, `subtitle`, `category`, `contentHtml`, `coverBase64`, `publishAt` opcional, `likeIcon` opcional: `coracao` (padrão), `bola`, `estrela`, `foguete`, `lampada`, `fogo`, `trofeu`, `joinha`, `microfone`, `livro`, `formatura`, `dinheiro`, `raio`, `musica`, `game` ou `robo`). Mesmas regras do formulário `/criar/`: HTML passa pelo `editorial_html`, capa até 3 MB. Repetir o mesmo `submissionId` devolve o post já criado. |
 
 ## Agendamento
 
