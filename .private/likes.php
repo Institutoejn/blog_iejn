@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// Curtidas dos posts, com ícone escolhido por post (padrão: coração).
+// Curtidas dos posts, com ícone escolhido por post (padrão: coração). Ícones do Iconsax, guardados no blog.
 // Sem cookies e sem login: o navegador guarda um código aleatório no localStorage e o servidor
 // grava só o hash desse código (com a chave da instalação), uma curtida por código e por post.
 // Para frear abuso, conta as ações por hora de cada IP já transformado em hash diário (igual às métricas).
@@ -9,34 +9,54 @@ const LIKE_DEFAULT_ICON = 'coracao';
 const LIKE_RATE_PER_HOUR = 120; // ações (curtir/descurtir) por IP por hora; escolas dividem o mesmo IP
 
 /**
- * Ícones disponíveis. SVG 24×24 em traço (mesmo estilo dos ícones do blog).
- * Elementos com class="like-fill" ganham preenchimento quando a pessoa curte;
- * class="like-solid" é sempre preenchido (ex.: o pentágono da bola).
+ * Ícones disponíveis. Vêm do Iconsax (https://iconsax.io, versão grátis, licença MIT), guardados no próprio
+ * blog em like-icons-iconsax.php (gerado por tools/iconsax/gerar-icones.py): traço "linear" antes de curtir
+ * e "bold" (preenchido) depois. A bola de futebol não existe no Iconsax grátis: foi desenhada no mesmo traço.
  */
 const LIKE_ICONS = [
- 'coracao'=>['label'=>'Coração','svg'=>'<path class="like-fill" d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.9 4 7.4 4c2 0 3.6 1.1 4.6 2.8C13 5.1 14.6 4 16.6 4c3.5 0 5.8 3.6 4.6 7.1-1.7 4.8-9.2 9.4-9.2 9.4z"/>'],
- 'bola'=>['label'=>'Bola de futebol','svg'=>'<circle class="like-fill" cx="12" cy="12" r="9.2"/><path class="like-solid" d="M12 8.3l3.5 2.5-1.3 4.1H9.8l-1.3-4.1z"/><path d="M12 8.3V2.8M15.5 10.8l5.2-1.6M14.2 14.9l3.2 4.5M9.8 14.9l-3.2 4.5M8.5 10.8 3.3 9.2"/>'],
- 'estrela'=>['label'=>'Estrela','svg'=>'<path class="like-fill" d="M12 2.8l2.8 5.9 6.4.7-4.8 4.4 1.4 6.4-5.8-3.3-5.8 3.3 1.4-6.4-4.8-4.4 6.4-.7z"/>'],
- 'foguete'=>['label'=>'Foguete','svg'=>'<path class="like-fill" d="M12 2.5c3.2 2.2 5 5.8 5 9.8v4.2H7v-4.2c0-4 1.8-7.6 5-9.8z"/><circle cx="12" cy="10" r="1.9"/><path d="M7 13.2l-3 3v3.3l3-1.5M17 13.2l3 3v3.3l-3-1.5M10 19.3c0 1.4.9 2.4 2 3 1.1-.6 2-1.6 2-3"/>'],
- 'lampada'=>['label'=>'Ideia (lâmpada)','svg'=>'<path class="like-fill" d="M9 17h6v-1.4c0-1.3.6-2.3 1.6-3.3a6 6 0 1 0-9.2 0c1 1 1.6 2 1.6 3.3z"/><path d="M9.5 20h5M10.5 22.5h3M12 13.5v-3"/>'],
- 'fogo'=>['label'=>'Fogo','svg'=>'<path class="like-fill" d="M12 21.5c-4 0-7-2.7-7-6.6 0-3.7 2.6-5.6 3.5-8.9.4 1.8 1.4 3 2.6 3.6.3-3.2 1.8-5.7 3.9-7.1-.3 3 1.5 4.7 2.8 6.6 1 1.4 1.2 3 1.2 4.6 0 4.6-3 7.8-7 7.8z"/><path d="M12 21.5c-1.7 0-3-1.2-3-3 0-1.7 1.3-2.6 2-4.1.9 1.5 4 2.3 4 4.4 0 1.6-1.3 2.7-3 2.7z"/>'],
- 'trofeu'=>['label'=>'Troféu','svg'=>'<path class="like-fill" d="M7 3.5h10v5a5 5 0 0 1-10 0z"/><path d="M7 5.5H4.5V7a3.5 3.5 0 0 0 3.1 3.5M17 5.5h2.5V7a3.5 3.5 0 0 1-3.1 3.5M12 13.5V17M8.5 20.5h7l-.8-3.5H9.3z"/>'],
- 'joinha'=>['label'=>'Joinha','svg'=>'<path class="like-fill" d="M7 10.5l3.8-7.2c1.4 0 2.6 1.3 2.3 2.8l-.6 3.4h5.6a2 2 0 0 1 2 2.4l-1.3 6.8a2 2 0 0 1-2 1.8H7z"/><path d="M7 10.5v10H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z"/>'],
- 'microfone'=>['label'=>'Microfone','svg'=>'<rect class="like-fill" x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'],
- 'livro'=>['label'=>'Livro','svg'=>'<path class="like-fill" d="M12 6.5C10.3 5 7.8 4.3 3 4.5v14c4.8-.2 7.3.5 9 2 1.7-1.5 4.2-2.2 9-2v-14c-4.8-.2-7.3.5-9 2z"/><path d="M12 6.5v14"/>'],
- 'formatura'=>['label'=>'Formatura','svg'=>'<path class="like-fill" d="M12 4 1.8 9 12 14l10.2-5z"/><path d="M6 11.2v4.3c1.5 1.6 3.7 2.5 6 2.5s4.5-.9 6-2.5v-4.3M21 9.5V15"/>'],
- 'dinheiro'=>['label'=>'Dinheiro','svg'=>'<circle class="like-fill" cx="12" cy="12" r="9.2"/><path d="M14.8 9c-.5-1-1.6-1.6-2.8-1.6-1.6 0-2.8.9-2.8 2.2 0 3 5.8 1.6 5.8 4.8 0 1.3-1.3 2.4-3 2.4-1.3 0-2.5-.6-3-1.7M12 5.6v1.8M12 16.8v1.7"/>'],
- 'raio'=>['label'=>'Raio','svg'=>'<path class="like-fill" d="M13.5 2.5 4.5 13.5H11l-1 8 9-11h-6.5z"/>'],
- 'musica'=>['label'=>'Música','svg'=>'<path d="M9 18V5.5L20 3v12.5"/><circle class="like-fill" cx="6.5" cy="18" r="2.6"/><circle class="like-fill" cx="17.5" cy="15.5" r="2.6"/>'],
- 'game'=>['label'=>'Videogame','svg'=>'<path class="like-fill" d="M7 7.5h10a4.5 4.5 0 0 1 4.4 5.4l-1 4.6a2.4 2.4 0 0 1-4.1 1.2L14 16.5h-4l-2.3 2.2a2.4 2.4 0 0 1-4.1-1.2l-1-4.6A4.5 4.5 0 0 1 7 7.5z"/><path d="M7.5 10.5v3M6 12h3M15.5 11h.01M17.5 13h.01"/>'],
- 'robo'=>['label'=>'Robô (tecnologia e IA)','svg'=>'<rect class="like-fill" x="4.5" y="7.5" width="15" height="11" rx="3"/><path d="M12 7.5V5M2.5 11.5v3M21.5 11.5v3M9.5 15.8h5"/><circle cx="12" cy="3.8" r="1.2"/><circle class="like-solid" cx="9.2" cy="12.2" r="1.1"/><circle class="like-solid" cx="14.8" cy="12.2" r="1.1"/>'],
+ 'coracao'=>['label'=>'Coração','iconsax'=>'heart'],
+ 'bola'=>['label'=>'Bola de futebol','iconsax'=>null],
+ 'estrela'=>['label'=>'Estrela','iconsax'=>'star'],
+ 'joinha'=>['label'=>'Joinha','iconsax'=>'like-1'],
+ 'lampada'=>['label'=>'Ideia (lâmpada)','iconsax'=>'lamp-on'],
+ 'raio'=>['label'=>'Raio','iconsax'=>'flash'],
+ 'trofeu'=>['label'=>'Troféu','iconsax'=>'cup'],
+ 'medalha'=>['label'=>'Medalha','iconsax'=>'medal-star'],
+ 'microfone'=>['label'=>'Microfone','iconsax'=>'microphone-2'],
+ 'livro'=>['label'=>'Livro','iconsax'=>'book-open'],
+ 'formatura'=>['label'=>'Formatura','iconsax'=>'teacher'],
+ 'dinheiro'=>['label'=>'Dinheiro','iconsax'=>'dollar-circle'],
+ 'musica'=>['label'=>'Música','iconsax'=>'music'],
+ 'game'=>['label'=>'Videogame','iconsax'=>'game'],
+ 'tecnologia'=>['label'=>'Tecnologia e IA','iconsax'=>'cpu'],
+ 'festa'=>['label'=>'Festa','iconsax'=>'party-popper'],
+ 'esporte'=>['label'=>'Esporte (haltere)','iconsax'=>'weight'],
+];
+// Ícones da primeira versão que não existem no Iconsax grátis: o post passa a usar o mais próximo.
+const LIKE_ICON_ALIASES = ['robo'=>'tecnologia','foguete'=>'estrela','fogo'=>'raio'];
+/** Bola de futebol no traço do Iconsax (linha 1,5 e versão preenchida). */
+const LIKE_BALL_SVG = [
+ 'linear'=>'<circle cx="12" cy="12" r="9.25" stroke="currentColor" stroke-width="1.5"/><path d="M12 8.4l3.4 2.47-1.3 4h-4.2l-1.3-4z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 8.4V2.9M15.4 10.87l5.15-1.6M14.1 14.87l3.15 4.4M9.9 14.87l-3.15 4.4M8.6 10.87 3.45 9.27" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+ 'bold'=>'<circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M12 8.4l3.4 2.47-1.3 4h-4.2l-1.3-4z" fill="var(--like-recorte,#fff)"/><path d="M12 8.4V2.4M15.4 10.87l5.7-1.75M14.1 14.87l3.5 4.85M9.9 14.87l-3.5 4.85M8.6 10.87 2.9 9.12" stroke="var(--like-recorte,#fff)" stroke-width="1.5" stroke-linecap="round"/>',
 ];
 
 function like_icon_key(?string $key): string {
+ if (is_string($key) && isset(LIKE_ICON_ALIASES[$key])) $key=LIKE_ICON_ALIASES[$key];
  return is_string($key) && isset(LIKE_ICONS[$key]) ? $key : LIKE_DEFAULT_ICON;
 }
-function like_icon_svg(?string $key,string $class='like-icon'): string {
- return '<svg class="'.e($class).'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'.LIKE_ICONS[like_icon_key($key)]['svg'].'</svg>';
+/** Desenho do ícone em um estilo: linear (contorno) ou bold (preenchido). */
+function like_icon_markup(string $key,string $style): string {
+ static $iconsax=null;
+ $name=LIKE_ICONS[like_icon_key($key)]['iconsax'];
+ if ($name===null) return LIKE_BALL_SVG[$style];
+ $iconsax??=require __DIR__.'/like-icons-iconsax.php';
+ return $iconsax[$name][$style] ?? $iconsax['heart'][$style];
+}
+/** SVG do ícone. Com $both, traz as duas versões (a CSS mostra a preenchida quando a pessoa curte). */
+function like_icon_svg(?string $key,string $class='like-icon',bool $both=false): string {
+ $key=like_icon_key($key);
+ $svg=fn(string $style,string $extra)=>'<svg class="'.e($class.$extra).'" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">'.like_icon_markup($key,$style).'</svg>';
+ return $both ? $svg('linear',' like-icon--linear').$svg('bold',' like-icon--bold') : $svg('linear','');
 }
 
 /**
@@ -110,7 +130,7 @@ function like_button(array $p): string {
  if (!likes_schema_ready()) return '';
  $icon=post_like_icon($p);$n=post_like_count((string)$p['id']);$label=LIKE_ICONS[$icon]['label'];
  return '<button type="button" class="like-button" data-like data-like-post="'.e((string)$p['id']).'" data-like-icon="'.e($icon).'"'.(!empty($p['_preview'])?' data-like-preview':'').' aria-pressed="false" aria-label="Curtir esta publicação ('.e(like_count_label($n)).')" title="Curtir · '.e($label).'">'
-  .'<span class="like-icon-wrap">'.like_icon_svg($icon).'</span>'
+  .'<span class="like-icon-wrap">'.like_icon_svg($icon,'like-icon',true).'</span>'
   .'<span class="like-text">Curtir</span><span class="like-count" data-like-count'.($n?'':' hidden').'>'.e(number_format($n,0,',','.')).'</span></button>';
 }
 
@@ -119,7 +139,7 @@ function like_icon_picker(?string $selected=null): string {
  $selected=like_icon_key($selected);
  $out='<fieldset class="like-picker" data-like-picker><legend>Ícone da curtida</legend><p class="like-picker-help">É o botão que o leitor toca para curtir o post. Se não escolher, fica o coração.</p><div class="like-picker-grid">';
  foreach (LIKE_ICONS as $key=>$icon) {
-  $out.='<label class="like-option" title="'.e($icon['label']).'"><input type="radio" name="icone_curtida" value="'.e($key).'"'.($key===$selected?' checked':'').'><span class="like-option-icon">'.like_icon_svg($key).'</span><span class="like-option-label">'.e($icon['label']).($key===LIKE_DEFAULT_ICON?' <small>(padrão)</small>':'').'</span></label>';
+  $out.='<label class="like-option" title="'.e($icon['label']).'"><input type="radio" name="icone_curtida" value="'.e($key).'"'.($key===$selected?' checked':'').'><span class="like-option-icon">'.like_icon_svg($key,'like-icon',true).'</span><span class="like-option-label">'.e($icon['label']).($key===LIKE_DEFAULT_ICON?' <small>(padrão)</small>':'').'</span></label>';
  }
  return $out.'</div></fieldset>';
 }

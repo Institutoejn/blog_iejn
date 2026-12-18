@@ -55,7 +55,7 @@
     wrap.classList.remove('is-popping');
     void wrap.offsetWidth;
     wrap.classList.add('is-popping');
-    const svg = wrap.querySelector('svg');
+    const svg = wrap.querySelector('.like-icon--bold') || wrap.querySelector('svg');
     const pieces = 8;
     for (let i = 0; i < pieces; i += 1) {
       const angle = (Math.PI * 2 * i) / pieces + (Math.random() - 0.5) * 0.5;
