@@ -17,7 +17,7 @@ function document(string $title,string $content,string $description='',string $c
 <link rel="canonical" href="<?=e($canonical ?: origin().'/blog/')?>">
 <link rel="icon" type="image/x-icon" href="/favicon.ico?v=4"><link rel="icon" type="image/png" sizes="32x32" href="/assets/ejn-icon-32.png?v=4"><link rel="icon" type="image/png" sizes="192x192" href="/assets/ejn-icon-192.png?v=4"><link rel="apple-touch-icon" sizes="180x180" href="/assets/ejn-icon-180.png?v=4">
 <link rel="preload" href="/assets/Poppins-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/Poppins-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/tokens.css?v=2"><link rel="stylesheet" href="/blog.css?v=11"><script src="/readers.js?v=3" defer></script><script src="/privacy.js?v=1" defer></script>
+<link rel="stylesheet" href="/tokens.css?v=2"><link rel="stylesheet" href="/blog.css?v=12"><script src="/readers.js?v=3" defer></script><script src="/privacy.js?v=1" defer></script>
 <?php if($meta): ?><meta property="og:type" content="<?=isset($meta['published'])?'article':'website'?>"><meta property="og:locale"  content="pt_BR"><meta property="og:site_name" content="Escola Jovens de Negócios"><meta property="og:title" content="<?=e($title)?>"><meta property="og:description" content="<?=e($description)?>"><meta property="og:url" content="<?=e($canonical)?>"><meta property="og:image" content="<?=e($meta['image'])?>"><?php if (str_contains($meta['image'],'/og/')): ?><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><?php endif ?><meta property="og:image:alt" content="<?=e($title)?>"><?php if (isset($meta['published'])): ?><meta property="article:published_time" content="<?=e($meta['published'])?>">
 <script type="application/ld+json"><?=json_encode([
  '@context'=>'https://schema.org','@type'=>'BlogPosting','mainEntityOfPage'=>$canonical,
@@ -136,10 +136,10 @@ function creator(): string {
 <?=publication_fieldset()?>
 <div id="form-feedback" class="form-feedback" role="status" aria-live="polite" tabindex="-1"></div><div class="form-actions"><a href="/blog/" class="cancel-link">Voltar ao blog</a><button class="donate form-submit" type="submit"><span id="submit-label">Salvar rascunho</span><?=ARROW?></button></div><p class="publish-note" data-publish-note>O post fica só no painel até você publicar.</p></form>
 <?=admin_logout()?></div></main>
-<?php return document('Criar Post (Blog)',ob_get_clean(),'Crie uma publicação para o blog do IEJN.',origin().'/blog/criar/','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=4">'.editorial_scripts(true).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=4" defer></script><script src="/publish.js?v=1" defer></script><script src="/create.js?v=7" defer></script>'); }
+<?php return document('Criar Post (Blog)',ob_get_clean(),'Crie uma publicação para o blog do IEJN.',origin().'/blog/criar/','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=5">'.editorial_scripts(true).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=4" defer></script><script src="/publish.js?v=1" defer></script><script src="/create.js?v=7" defer></script>'); }
 function auth_page(string $title,string $description,string $form,string $error=''): string {
  $content='<main id="content" class="create-main auth-main"><div class="shell"><a href="/blog/" class="back-link">← Voltar para o blog</a><header class="create-heading admin-heading"><p class="admin-kicker"><span class="badge">Blog EJN</span></p><h1>'.e($title).'</h1><p>'.e($description).'</p></header><section class="editor-signin" aria-label="Formulário de acesso">'.($error?'<p role="alert" class="form-feedback error">'.e($error).'</p>':'').$form.'</section></div></main>';
- return document($title,$content,$description,origin().'/entrar/','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=4">');
+ return document($title,$content,$description,origin().'/entrar/','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=5">');
 }
 // ---------- Rascunhos e agendamento (painel) ----------
 function br_datetime(string $iso,bool $withTime=true): string {
@@ -217,5 +217,5 @@ function post_preview(array $p,array $posts): string {
  $p['_preview']=true;
  $html=article($p,$posts);
  $html=preg_replace('~<main id="content" class="article-main">~',$banner.'$0',$html,1) ?? $html;
- return str_replace('</head>','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=4"></head>',$html);
+ return str_replace('</head>','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=5"></head>',$html);
 }
