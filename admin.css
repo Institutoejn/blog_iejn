@@ -61,6 +61,9 @@ form .authoring-section-title{margin-top:var(--esp-6)}
 /* ---------- Gerenciar ---------- */
 .management-category form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto;gap:var(--esp-4);align-items:end}
 .management-panel.management-category form>label{display:flex;flex-direction:column;gap:6px;margin:0}
+.management-likes p{margin:0 0 var(--esp-4);color:var(--cor-texto-suave)}
+.management-panel.management-likes form{display:flex;flex-wrap:wrap;align-items:center;gap:var(--esp-4)}
+.management-panel.management-likes form>label.management-likes-confirm{flex-direction:row;align-items:center;gap:8px;margin:0;font-weight:var(--peso-semi)}
 .management-tags{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:var(--esp-5) 0 0}
 .management-list-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--esp-4);margin:var(--esp-7) 0 var(--esp-3)}
 .management-list-heading h2{margin:0;font-size:var(--fs-h2)}
