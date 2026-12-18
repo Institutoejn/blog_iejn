@@ -59,6 +59,14 @@ function manage_blog(string $method): never {
                 }
                 management_result('Categoria criada. Ela já está disponível no filtro do blog.');
             }
+            if ($action === 'likes_reset') {
+                // Zera todas as curtidas (apaga os registros). O botão e o ícone de cada post continuam.
+                if (input('confirmar',8) !== 'sim') throw new InvalidArgumentException('Marque a confirmação para zerar as curtidas.');
+                if (!likes_schema_ready()) throw new InvalidArgumentException('As curtidas ainda não estão disponíveis neste banco.');
+                $removed = (int)db()->exec('DELETE FROM iejn_post_likes');
+                error_log('IEJN Blog: curtidas zeradas pela administração ('.$removed.' registros).');
+                management_result($removed ? 'Curtidas zeradas: '.number_format($removed,0,',','.').' '.($removed===1?'curtida apagada':'curtidas apagadas').'. Todos os posts voltam a mostrar 0.' : 'Não havia curtidas para zerar.');
+            }
             if (!in_array($action,['delete','save'],true)) {
                 http_response_code(400);
                 throw new InvalidArgumentException('Ação inválida.');
@@ -124,6 +132,20 @@ function manage_blog(string $method): never {
                 <li class="badge"><?=e($category['label'])?></li>
             <?php endforeach ?></ul>
         </section>
+        <?php if (likes_schema_ready()): $likesTotal = array_sum(like_counts()); ?>
+        <section class="management-panel management-likes">
+            <h2>Curtidas</h2>
+            <p><?=$likesTotal ? 'O blog tem '.e(like_count_label($likesTotal)).' no total.' : 'Nenhuma curtida registrada.'?> Zerar apaga todas as curtidas de todos os posts e não tem volta. O botão de curtir e os ícones continuam.</p>
+            <?php if ($likesTotal): ?>
+            <form method="post" action="<?=MANAGE_URL?>" class="management-likes-form">
+                <?=csrf_input()?>
+                <input type="hidden" name="action" value="likes_reset">
+                <label class="management-likes-confirm"><input type="checkbox" name="confirmar" value="sim" required> Confirmo que quero apagar todas as curtidas</label>
+                <button class="btn btn--perigo-contorno" type="submit">Zerar curtidas</button>
+            </form>
+            <?php endif ?>
+        </section>
+        <?php endif ?>
         <section>
             <div class="management-list-heading">
                 <h2>Publicações</h2>
@@ -189,7 +211,7 @@ function manage_blog(string $method): never {
     <?=admin_logout()?>
 </div></main>
     <?php
-    echo document('Gerenciar blog',ob_get_clean(),'','', '<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=5">'.editorial_scripts((bool)$editing).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=4" defer></script>'.($editing?'<script src="/publish.js?v=1" defer></script>':''));
+    echo document('Gerenciar blog',ob_get_clean(),'','', '<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=6">'.editorial_scripts((bool)$editing).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=4" defer></script>'.($editing?'<script src="/publish.js?v=1" defer></script>':''));
     exit;
 }
 

@@ -136,10 +136,10 @@ function creator(): string {
 <?=publication_fieldset()?>
 <div id="form-feedback" class="form-feedback" role="status" aria-live="polite" tabindex="-1"></div><div class="form-actions"><a href="/blog/" class="cancel-link">Voltar ao blog</a><button class="donate form-submit" type="submit"><span id="submit-label">Salvar rascunho</span><?=ARROW?></button></div><p class="publish-note" data-publish-note>O post fica só no painel até você publicar.</p></form>
 <?=admin_logout()?></div></main>
-<?php return document('Criar Post (Blog)',ob_get_clean(),'Crie uma publicação para o blog do IEJN.',origin().'/blog/criar/','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=5">'.editorial_scripts(true).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=4" defer></script><script src="/publish.js?v=1" defer></script><script src="/create.js?v=7" defer></script>'); }
+<?php return document('Criar Post (Blog)',ob_get_clean(),'Crie uma publicação para o blog do IEJN.',origin().'/blog/criar/','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=6">'.editorial_scripts(true).'<script src="/video-embed.js?v=2" defer></script><script src="/blocks.js?v=4" defer></script><script src="/publish.js?v=1" defer></script><script src="/create.js?v=7" defer></script>'); }
 function auth_page(string $title,string $description,string $form,string $error=''): string {
  $content='<main id="content" class="create-main auth-main"><div class="shell"><a href="/blog/" class="back-link">← Voltar para o blog</a><header class="create-heading admin-heading"><p class="admin-kicker"><span class="badge">Blog EJN</span></p><h1>'.e($title).'</h1><p>'.e($description).'</p></header><section class="editor-signin" aria-label="Formulário de acesso">'.($error?'<p role="alert" class="form-feedback error">'.e($error).'</p>':'').$form.'</section></div></main>';
- return document($title,$content,$description,origin().'/entrar/','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=5">');
+ return document($title,$content,$description,origin().'/entrar/','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=6">');
 }
 // ---------- Rascunhos e agendamento (painel) ----------
 function br_datetime(string $iso,bool $withTime=true): string {
@@ -217,5 +217,5 @@ function post_preview(array $p,array $posts): string {
  $p['_preview']=true;
  $html=article($p,$posts);
  $html=preg_replace('~<main id="content" class="article-main">~',$banner.'$0',$html,1) ?? $html;
- return str_replace('</head>','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=5"></head>',$html);
+ return str_replace('</head>','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=6"></head>',$html);
 }

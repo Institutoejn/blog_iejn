@@ -129,7 +129,7 @@ function r_admin(string $method): void {
 <p class="r-notice">Os envios saem pelo Cron Job da Hostinger (a cada 5 minutos), nunca ao salvar uma matéria ou abrir uma página. Comando: <code>php <?=e(realpath(__DIR__.'/worker.php') ?: '.private/readers/worker.php')?></code></p></section>
 <section class="r-admin-section"><h2>Auditoria recente</h2><div class="r-table-wrap"><table><thead><tr><th>Data UTC</th><th>Responsável</th><th>Evento</th><th>Referência / detalhe</th></tr></thead><tbody><?php foreach($audits as $a): ?><tr><td><?=e($a['created_at'])?></td><td><?=e($a['actor'])?></td><td><?=e($a['event'])?></td><td><?=e($a['subject'])?><br><small><?=e($a['detail'])?></small></td></tr><?php endforeach ?></tbody></table></div></section>
 <?php endif ?><?=admin_logout()?></div></main>
-<?php echo document('Leitores e distribuição',ob_get_clean(),'Administração dos leitores e distribuição do BLOG EJN.',blog_canonical('gerenciar/leitores/'),'<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=5">');
+<?php echo document('Leitores e distribuição',ob_get_clean(),'Administração dos leitores e distribuição do BLOG EJN.',blog_canonical('gerenciar/leitores/'),'<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/admin.css?v=6">');
 }
 /** Situação do envio por e-mail, item a item, sem revelar senha nem contatos. */
 function r_email_checklist(): array {
